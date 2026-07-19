@@ -417,7 +417,7 @@ player_update_vertical_velocity :: proc(player: ^Player, dt: f32) {
 }
 
 player_update_position :: proc(scene: ^Scene, actor: Actor, player: ^Player, dt: f32) {
-	subpixel_move(
+	subpixel_move_through_displacement(
 		scene,
 		actor,
 		Player,
@@ -429,7 +429,7 @@ player_update_position :: proc(scene: ^Scene, actor: Actor, player: ^Player, dt:
 		player_collide_x,
 		dt,
 	)
-	subpixel_move(
+	subpixel_move_through_displacement(
 		scene,
 		actor,
 		Player,

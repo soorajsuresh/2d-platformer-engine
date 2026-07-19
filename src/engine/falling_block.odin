@@ -8,7 +8,7 @@ Falling :: struct {
     remainder: Vector2,
     acceleration: Vector2,
     state: Falling_Block_State,
-    riders: [dynamic]^Collider,
+    riders: [dynamic]Actor,
 }
 
 Falling_Block_State :: enum {
@@ -21,9 +21,15 @@ falling_block_update :: proc(scene: ^Scene, actor: Actor, block: ^Block, dt: f32
     block_collider := scene.colliders[actor]
     player_collider := scene.colliders[scene.player.actor]
 
-    if colliders_intersect_when_offset(block_collider, player_collider, Vector2{0, -1}) {
+    if block.type == .Solid && colliders_intersect_when_offset(block_collider, player_collider, Vector2{0, -1}) {
         block.falling.state = .Falling
-        //falling_block_collect_riders(scene, block)
+        falling_block_collect_riders(scene, actor, block)
+    }
+    
+    if block.type == .Jump_Through {
+        if colliders_intersect_when_offset(block_collider, player_collider, Vector2{0, -1}) && !colliders_intersect(block_collider, player_collider) {
+            block.falling.state = .Falling
+        }
     }
 
     if block.falling.state == .Falling {
@@ -36,20 +42,17 @@ falling_block_update :: proc(scene: ^Scene, actor: Actor, block: ^Block, dt: f32
 falling_block_collect_riders :: proc(scene: ^Scene, actor: Actor, block: ^Block) {
 
     // for now, only the player can set off falling and hence collecting riders; so player is automatically a rider
-    append(&block.falling.riders, &scene.colliders[scene.player.actor])
+    append(&block.falling.riders, scene.player.actor)
 
     // any falling blocks on top of this block
-    collisions := falling_block_colliding_solid_actors_when_offset(scene, actor, block, Vector2{0, -1})
-    /*if len(blocks) > 0 {
-        for collision in collisions {
-            append(&block.falling.riders, &scene.colliders[other_actor]
+    actors := falling_block_colliding_solid_actors_when_offset(scene, actor, block, Vector2{0, -1})
+    if len(actors) > 0 {
+        for actor in actors {
+            append(&block.falling.riders, actor)
         }
-    }*/
-    /*for other_actor, &other_block in scene.blocks {
-        if other_block.has_falling && &other_block != block {
-            append(&block.falling.riders, &scene.colliders[other_actor])
-        }
-    }*/
+    }
+
+    fmt.println(actors)
 }
 
 falling_block_update_velocity :: proc(block: ^Block, dt: f32) {
@@ -57,7 +60,18 @@ falling_block_update_velocity :: proc(block: ^Block, dt: f32) {
 }
 
 falling_block_update_position :: proc(scene: ^Scene, actor: Actor, block: ^Block, dt: f32) {
-    subpixel_move(scene, actor, Block, block, block.falling.velocity.y, &block.falling.remainder.y, falling_block_attempt_move_y, falling_block_move_y, falling_block_collide_y, dt)
+    displacement := subpixel_compute_displacement(block.falling.velocity.y, &block.falling.remainder.y, dt)
+    move_through_displacement(scene, actor, Block, block, block.falling.velocity.y, displacement, falling_block_attempt_move_y, falling_block_move_y, falling_block_collide_y)
+
+    // move player
+    move_through_displacement(scene, scene.player.actor, Player, &scene.player, block.falling.velocity.y, displacement, player_attempt_move_y, player_move_y, player_collide_y)
+    
+    // move other falling blocks
+    for rider in block.falling.riders {
+        if rider != scene.player.actor {
+            move_through_displacement(scene, rider, Block, &scene.blocks[rider], block.falling.velocity.y, displacement, falling_block_attempt_move_y, falling_block_move_y, falling_block_collide_y)
+        }
+    }
 }
 
 falling_block_attempt_move_y :: proc(scene: ^Scene, actor: Actor, block: ^Block, offset: f32) -> bool {
@@ -72,7 +86,6 @@ falling_block_attempt_move_y :: proc(scene: ^Scene, actor: Actor, block: ^Block,
 }
 
 falling_block_colliding_solid_when_offset :: proc(scene: ^Scene, actor: Actor, block: ^Block, offset: Vector2) -> Actor {
-
     solid_actor := collider_intersecting_solid_actor_when_offset(scene, scene.colliders[actor], offset, block)
     if solid_actor != NO_ACTOR {
         return solid_actor
@@ -108,7 +121,7 @@ falling_block_colliding_solid_actors_when_offset :: proc(scene: ^Scene, actor: A
 
         block_collider := scene.colliders[actor]
         other_block_collider := scene.colliders[other_actor]
-        if !colliders_intersect_when_offset(block_collider, other_block_collider, Vector2{0,1}) {
+        if !colliders_intersect_when_offset(block_collider, other_block_collider, offset) {
             continue
         }
 

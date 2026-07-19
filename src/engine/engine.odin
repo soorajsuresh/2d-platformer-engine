@@ -77,6 +77,9 @@ scene_init :: proc(scene: ^Scene) {
     jump_through_block_create(scene, Vector2{256+64, 224-32},size = Vector2{32, 32})
     jump_through_block_create(scene, Vector2{256+96, 224-32},size = Vector2{32, 32})
     falling_block_create(scene, Vector2{512-128-32,128}, Vector2{32, 32})
+    block_create(scene, Vector2{512-128-32, 128-32}, Vector2{32, 32}, .Jump_Through, true)
+    block_create(scene, Vector2{512-128-32, 128-64}, Vector2{32, 32}, .Jump_Through, true)
+    block_create(scene, Vector2{512-128-32, 128-96}, Vector2{32, 32}, .Jump_Through, true)
 }
 
 player_create :: proc(scene: ^Scene, position: Vector2) {
