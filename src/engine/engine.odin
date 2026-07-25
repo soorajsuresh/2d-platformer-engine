@@ -238,12 +238,12 @@ scene_render :: proc(scene: ^Scene) {
 
     for actor, &block in scene.blocks {
         if block.type == .Jump_Through {
-            jump_through_block_render(scene, actor, &block)
+            jump_through_block_render(scene, actor)
         } else {
             if !block.has_falling {
-                block_render(scene, actor, &block)
+                block_render(scene, actor)
             } else {
-                falling_block_render(scene, actor, &block)
+                falling_block_render(scene, actor)
             }
         }
     }

@@ -131,36 +131,40 @@ player_colliding_solid_actor_when_offset :: proc(
 	return collider_intersecting_solid_actor_when_offset(scene, scene.colliders[player.actor], offset)
 }
 
+// TODO: should only count when vel > 0? or separate landing on jumpthrough proc?
+player_colliding_jumpthrough_actor_below :: proc(scene: ^Scene, jumpthrough_actor: Actor, player: ^Player) -> bool {
+	player_collider := scene.colliders[player.actor]
+	block_collider := scene.colliders[jumpthrough_actor]
+
+	if !colliders_intersect_when_offset(player_collider, block_collider, Vector2{0, 1}) {
+		return false
+	}
+
+	if colliders_intersect(player_collider, block_collider) {
+		should_ignore, to_ignore_index := player_should_ignore(jumpthrough_actor)
+		if should_ignore {
+			unordered_remove(&jumpthroughs_to_ignore, to_ignore_index)
+		}
+		return false
+	}
+
+	should_ignore, _ := player_should_ignore(jumpthrough_actor)
+	if should_ignore {
+		return false
+	}
+
+	return true
+}
+
 player_colliding_jumpthrough_actors_below :: proc(scene: ^Scene, player: ^Player) -> [dynamic]Actor {
 	player_collider := scene.colliders[player.actor]
 
 	jumpthrough_actors: [dynamic]Actor
 
 	for actor, &block in scene.blocks {
-		if block.type != .Jump_Through {
-			continue
+		if block.type == .Jump_Through && player_colliding_jumpthrough_actor_below(scene, actor, player) {
+			append(&jumpthrough_actors, actor)
 		}
-
-		block_collider := scene.colliders[actor]
- 
-		if !colliders_intersect_when_offset(player_collider, block_collider, Vector2{0, 1}) {
-			continue
-		}
-
-		if colliders_intersect(player_collider, block_collider) {
-			should_ignore, to_ignore_index := player_should_ignore(actor)
-			if should_ignore {
-				unordered_remove(&jumpthroughs_to_ignore, to_ignore_index)
-			}
-			continue
-		}
-
-		should_ignore, _ := player_should_ignore(actor)
-		if should_ignore {
-			continue
-		}
-
-		append(&jumpthrough_actors, actor)
 	}
 
 	return jumpthrough_actors
@@ -175,6 +179,7 @@ player_should_ignore :: proc(jumpthrough_actor: Actor) -> (bool, int) {
 	return false, -1
 }
 
+// TODO: move velocity out of here?
 player_update_physics :: proc(scene: ^Scene, player: ^Player, dt: f32) {
 	if player.ground != NO_ACTOR && player.velocity.y >= 0 {
 		if player.physics_state != .On_Ground {

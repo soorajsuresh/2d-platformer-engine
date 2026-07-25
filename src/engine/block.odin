@@ -13,7 +13,7 @@ Block :: struct {
     has_falling: bool
 }
 
-block_render :: proc(scene: ^Scene, actor: Actor, block: ^Block) {
+block_render :: proc(scene: ^Scene, actor: Actor) {
     transform := scene.transforms[actor]
     collider := scene.colliders[actor]
     w, h := collider.collision_rectangle.size.x, collider.collision_rectangle.size.y

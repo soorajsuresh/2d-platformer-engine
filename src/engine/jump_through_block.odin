@@ -2,7 +2,7 @@ package engine
 
 import rl "vendor:raylib"
 
-jump_through_block_render :: proc(scene: ^Scene, actor: Actor, block: ^Block) {
+jump_through_block_render :: proc(scene: ^Scene, actor: Actor) {
     transform := scene.transforms[actor]
     collider := scene.colliders[actor]
     w, h := collider.collision_rectangle.size.x, collider.collision_rectangle.size.y

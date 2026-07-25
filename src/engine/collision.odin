@@ -11,13 +11,13 @@ colliders_intersect_when_offset :: proc(c, d: Collider, offset: Vector2) -> bool
     return colliders_intersect(offset_collider, d)
 }
 
-collider_intersecting_solid_actor_when_offset :: proc(scene: ^Scene, c: Collider, offset: Vector2, ignore: ^Block = nil) -> Actor {
+collider_intersecting_solid_actor_when_offset :: proc(scene: ^Scene, c: Collider, offset: Vector2, ignore: Actor = NO_ACTOR) -> Actor {
     offset_collider := c
     offset_collider.collision_rectangle.offset = add(offset_collider.collision_rectangle.offset, offset)
     return collider_intersecting_solid_actor(scene, offset_collider, ignore)
 }
 
-collider_intersecting_solid_actors_when_offset :: proc(scene: ^Scene, c: Collider, offset: Vector2, ignore: ^Block = nil) -> [dynamic]Actor {
+collider_intersecting_solid_actors_when_offset :: proc(scene: ^Scene, c: Collider, offset: Vector2, ignore: Actor = NO_ACTOR) -> [dynamic]Actor {
     offset_collider := c
     offset_collider.collision_rectangle.offset = add(offset_collider.collision_rectangle.offset, offset)
     return collider_intersecting_solid_actors(scene, offset_collider, ignore)
@@ -27,27 +27,27 @@ colliders_intersect :: proc(c, d: Collider) -> bool {
     return rectangles_intersect(c.collision_rectangle, d.collision_rectangle)
 }
 
-collider_intersecting_solid_actor :: proc(scene: ^Scene, c: Collider, ignore: ^Block) -> Actor {
+collider_intersecting_solid_actor :: proc(scene: ^Scene, c: Collider, ignore: Actor) -> Actor {
     return rectangle_intersecting_solid_actor(scene, c.collision_rectangle, ignore)
 }
 
-collider_intersecting_solid_actors :: proc(scene: ^Scene, c: Collider, ignore: ^Block = nil) -> [dynamic]Actor {
+collider_intersecting_solid_actors :: proc(scene: ^Scene, c: Collider, ignore: Actor = NO_ACTOR) -> [dynamic]Actor {
     return rectangle_intersecting_solid_actors(scene, c.collision_rectangle, ignore)
 }
 
-rectangle_intersecting_solid_actor :: proc(scene: ^Scene, r: CollisionRectangle, ignore: ^Block) -> Actor {
+rectangle_intersecting_solid_actor :: proc(scene: ^Scene, r: CollisionRectangle, ignore: Actor) -> Actor {
     for actor, &block in scene.blocks {
-        if &block != ignore && block.type == .Solid && rectangles_intersect(r, scene.colliders[actor].collision_rectangle)  {
+        if actor != ignore && block.type == .Solid && rectangles_intersect(r, scene.colliders[actor].collision_rectangle)  {
             return actor
         }
     }
     return NO_ACTOR
 }
 
-rectangle_intersecting_solid_actors :: proc(scene: ^Scene, r: CollisionRectangle, ignore: ^Block) -> [dynamic]Actor {
+rectangle_intersecting_solid_actors :: proc(scene: ^Scene, r: CollisionRectangle, ignore: Actor) -> [dynamic]Actor {
     solids : [dynamic]Actor
     for actor, &block in scene.blocks {
-        if &block != ignore && block.type == .Solid && rectangles_intersect(r, scene.colliders[actor].collision_rectangle) {
+        if actor != ignore && block.type == .Solid && rectangles_intersect(r, scene.colliders[actor].collision_rectangle) {
             append(&solids, actor)
         }
     }
