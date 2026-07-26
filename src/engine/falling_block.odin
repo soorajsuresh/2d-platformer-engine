@@ -18,29 +18,21 @@ Falling_Block_State :: enum {
 }
 
 falling_block_update :: proc(scene: ^Scene, actor: Actor, block: ^Block, dt: f32) {
-	block_collider := scene.colliders[actor]
-	player_collider := scene.colliders[scene.player.actor]
-
-	if block.type == .Solid &&
-	   colliders_collide_when_offset(block_collider, player_collider, Vector2{0, -1}) {
-		block.falling.state = .Falling
-	}
-
-	if block.type == .Jump_Through {
-		if colliders_collide_when_offset(block_collider, player_collider, Vector2{0, -1}) &&
-		   !colliders_collide(block_collider, player_collider) {
+	player_grounds := player_colliding_ground(scene, actor, &scene.player)
+	for ground in player_grounds {
+		if actor == ground {
 			block.falling.state = .Falling
+			break
 		}
 	}
 
 	if block.falling.state == .Falling {
-		falling_block_update_velocity(block, dt)
 		falling_block_collect_riders(scene, actor, block)
+		falling_block_update_velocity(block, dt)
 		falling_block_update_position(scene, actor, block, dt)
 	}
 }
 
-// TODO : finish
 falling_block_collect_riders :: proc(scene: ^Scene, actor: Actor, block: ^Block) {
 	block_collider := scene.colliders[actor]
 	player_actor := scene.player.actor
@@ -48,40 +40,22 @@ falling_block_collect_riders :: proc(scene: ^Scene, actor: Actor, block: ^Block)
 
 	clear(&block.falling.riders)
 
-	// TODO: utilize player's collision code to check if it's colliding with jumpthrough or falling block
-
 	// player
-
-	/*
-
-    if player_landed_on_block(player, &block) {
-
-    }
-
-    */
-
-
-	/*if block.type == .Solid &&
-	   colliders_intersect_when_offset(block_collider, player_collider, Vector2{0, -1}) {
-		append(&block.falling.riders, player_actor)
-	} else if block.type == .Jump_Through {
-		if colliders_intersect_when_offset(block_collider, player_collider, Vector2{0, -1}) &&
-		   !colliders_intersect(block_collider, player_collider) {
-			if player.velocity.y > 0 {
-				append(&block.falling.riders, player_actor)
-			}
+	player_grounds := player_colliding_ground(scene, actor, &scene.player)
+	for ground in player_grounds {
+		if actor == ground {
+			append(&block.falling.riders, player_actor)
+			break
 		}
-	}*/
+	}
 
-	// any falling blocks on top of this block
-	actors := falling_block_colliding_solid_actors_when_offset(scene, actor, Vector2{0, -1})
+	// falling blocks on top of this block
+	/*actors := falling_block_colliding_solid_actors_when_offset(scene, actor, Vector2{0, -1})
 	if len(actors) > 0 {
 		for actor in actors {
 			append(&block.falling.riders, actor)
 		}
-	}
-
-	fmt.println(&block.falling.riders)
+	}*/
 }
 
 falling_block_update_velocity :: proc(block: ^Block, dt: f32) {
@@ -160,7 +134,7 @@ falling_block_colliding_solid_when_offset :: proc(
 	actor: Actor,
 	offset: Vector2,
 ) -> Actor {
-	solid_actor := collider_colliding_solid_actor_when_offset(
+	solid_actor := collider_colliding_solid_when_offset(
 		scene,
 		scene.colliders[actor],
 		offset,
@@ -195,12 +169,7 @@ falling_block_colliding_solid_actors_when_offset :: proc(
 	actor: Actor,
 	offset: Vector2,
 ) -> [dynamic]Actor {
-	actors := collider_colliding_solid_actors_when_offset(
-		scene,
-		scene.colliders[actor],
-		offset,
-		actor,
-	)
+	actors := collider_colliding_solids_when_offset(scene, scene.colliders[actor], offset, actor)
 
 	for other_actor, &other_block in scene.blocks {
 		if other_block.type != .Jump_Through {

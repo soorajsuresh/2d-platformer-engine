@@ -34,7 +34,7 @@ run :: proc() {
 	scene_init(&scene)
 
 	rl.InitWindow(512, 288, "2D Platformer Engine")
-	rl.SetTargetFPS(TARGET_FPS)
+	//rl.SetTargetFPS(TARGET_FPS)
 
 	for !rl.WindowShouldClose() {
 		update(&engine, &scene)
@@ -77,6 +77,11 @@ scene_init :: proc(scene: ^Scene) {
 	jump_through_block_create(scene, Vector2{256 + 64, 224 - 32}, size = Vector2{32, 32})
 	jump_through_block_create(scene, Vector2{256 + 96, 224 - 32}, size = Vector2{32, 32})
 	falling_block_create(scene, Vector2{512 - 128 - 32, 128}, Vector2{32, 32})
+
+	for x := 96; x < 320; x += 32 {
+		falling_block_create(scene, Vector2{f32(x), 128}, Vector2{32, 32})
+	}
+
 	block_create(scene, Vector2{512 - 128 - 32, 128 - 32}, Vector2{32, 32}, .Jump_Through, true)
 	block_create(scene, Vector2{512 - 128 - 32, 128 - 64}, Vector2{32, 32}, .Jump_Through, true)
 	block_create(scene, Vector2{512 - 128 - 32, 128 - 96}, Vector2{32, 32}, .Jump_Through, true)

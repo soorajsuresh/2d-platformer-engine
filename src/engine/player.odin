@@ -98,6 +98,7 @@ player_init :: proc(player: ^Player) {
 	player.can_move_horizontally = false
 }
 
+// TODO : do we need actor passed in?
 player_update :: proc(scene: ^Scene, actor: Actor, player: ^Player, dt: f32) {
 	player_update_collisions(scene, actor, player)
 	player_update_physics(scene, player, dt)
@@ -106,68 +107,54 @@ player_update :: proc(scene: ^Scene, actor: Actor, player: ^Player, dt: f32) {
 	player_update_position(scene, actor, player, dt)
 }
 
-// TODO : complete this refactoring of repeated collision code outside of where it is repeated
-pl :: proc(scene: ^Scene, actor: Actor, player: ^Player, offset: f32) -> Actor {
-	other_actor := player_colliding_solid_actor_when_offset(
-		scene,
-		actor,
-		player,
-		Vector2{0, offset},
-	)
-	if other_actor == NO_ACTOR {
-		jumpthroughs := player_colliding_jumpthrough_actors(scene, player)
-		if len(jumpthroughs) > 0 {
-			other_actor = jumpthroughs[0]
-			if player.drop_buffer > 0 {
-				other_actor = NO_ACTOR
-			}
-		}
-	}
-	return other_actor
-}
-
 player_update_collisions :: proc(scene: ^Scene, actor: Actor, player: ^Player) {
-	player.ground = player_colliding_solid_actor_when_offset(scene, actor, player, Vector2{0, 1})
-	if player.ground == NO_ACTOR {
-		jumpthroughs := player_colliding_jumpthrough_actors(scene, player)
-		if len(jumpthroughs) > 0 {
-			player.ground = jumpthroughs[0]
-			if player.drop_buffer > 0 {
-				player.ground = NO_ACTOR
-			}
-		}
+	grounds := player_colliding_ground(scene, actor, player)
+	player.ground = NO_ACTOR
+	if len(grounds) > 0 {
+		player.ground = grounds[0]
 	}
-	player.wall_right = player_colliding_solid_actor_when_offset(
-		scene,
-		actor,
-		player,
-		Vector2{1, 0},
-	)
-	player.wall_left = player_colliding_solid_actor_when_offset(
-		scene,
-		actor,
-		player,
-		Vector2{-1, 0},
-	)
+
+	player.wall_right = player_colliding_solid_when_offset(scene, actor, player, Vector2{1, 0})
+	player.wall_left = player_colliding_solid_when_offset(scene, actor, player, Vector2{-1, 0})
 }
 
-player_colliding_solid_actor_when_offset :: proc(
+player_colliding_ground :: proc(scene: ^Scene, actor: Actor, player: ^Player) -> [dynamic]Actor {
+	if player.velocity.y < 0 {
+		return nil
+	}
+
+	other_actors := player_colliding_solids_when_offset(scene, actor, player, Vector2{0, 1})
+
+	jumpthroughs := player_colliding_jumpthroughs(scene, player)
+	if player.drop_buffer == 0 {
+		append(&other_actors, ..jumpthroughs[:])
+	}
+
+	return other_actors
+}
+
+player_colliding_solid_when_offset :: proc(
 	scene: ^Scene,
 	actor: Actor,
 	player: ^Player,
 	offset: Vector2,
 ) -> Actor {
-	return collider_colliding_solid_actor_when_offset(scene, scene.colliders[player.actor], offset)
+	return collider_colliding_solid_when_offset(scene, scene.colliders[player.actor], offset)
 }
 
-player_colliding_jumpthrough_actors :: proc(scene: ^Scene, player: ^Player) -> [dynamic]Actor {
+player_colliding_solids_when_offset :: proc(
+	scene: ^Scene,
+	actor: Actor,
+	player: ^Player,
+	offset: Vector2,
+) -> [dynamic]Actor {
+	return collider_colliding_solids_when_offset(scene, scene.colliders[player.actor], offset)
+}
+
+player_colliding_jumpthroughs :: proc(scene: ^Scene, player: ^Player) -> [dynamic]Actor {
 	player_collider := scene.colliders[player.actor]
 	player_jumpthroughs_to_ignore := &scene.jumpthroughs_to_ignore_lists[player.actor]
-	return collider_colliding_jumpthrough_actors(
-		scene,
-		player_collider,
-		player_jumpthroughs_to_ignore,
-	)
+	return collider_colliding_jumpthroughs(scene, player_collider, player_jumpthroughs_to_ignore)
 }
 
 // TODO: move velocity out of here?
@@ -440,8 +427,7 @@ player_update_position :: proc(scene: ^Scene, actor: Actor, player: ^Player, dt:
 }
 
 player_attempt_move_x :: proc(scene: ^Scene, actor: Actor, player: ^Player, offset: f32) -> bool {
-	if player_colliding_solid_actor_when_offset(scene, actor, player, Vector2{offset, 0}) !=
-	   NO_ACTOR {
+	if player_colliding_solid_when_offset(scene, actor, player, Vector2{offset, 0}) != NO_ACTOR {
 		player_collide_x(player)
 		return false
 	}
@@ -450,15 +436,10 @@ player_attempt_move_x :: proc(scene: ^Scene, actor: Actor, player: ^Player, offs
 }
 
 player_attempt_move_y :: proc(scene: ^Scene, actor: Actor, player: ^Player, offset: f32) -> bool {
-	solid_actor := player_colliding_solid_actor_when_offset(
-		scene,
-		actor,
-		player,
-		Vector2{0, offset},
-	)
+	solid_actor := player_colliding_solid_when_offset(scene, actor, player, Vector2{0, offset})
 
 	if solid_actor == NO_ACTOR && offset > 0 {
-		jumpthroughs := player_colliding_jumpthrough_actors(scene, player)
+		jumpthroughs := player_colliding_jumpthroughs(scene, player)
 		if len(jumpthroughs) > 0 {
 			solid_actor = jumpthroughs[0]
 			if player.drop_buffer > 0 {
