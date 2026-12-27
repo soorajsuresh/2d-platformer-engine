@@ -14,10 +14,11 @@ colliders_collide_when_offset :: proc(c, d: Collider, offset: Vector2) -> bool {
 	return colliders_collide(offset_collider, d)
 }
 
-collider_colliding_solid_when_offset :: proc(
-	scene: ^Scene,
+collider_colliding_block_when_offset :: proc(
 	c: Collider,
 	offset: Vector2,
+	block_director: ^BlockDirector,
+	collision_director: ^CollisionDirector,
 	ignore: Actor = NO_ACTOR,
 ) -> Actor {
 	offset_collider := c
@@ -25,13 +26,14 @@ collider_colliding_solid_when_offset :: proc(
 		offset_collider.collision_rectangle.offset,
 		offset,
 	)
-	return collider_colliding_solid(scene, offset_collider, ignore)
+	return collider_colliding_block(offset_collider, block_director, collision_director, ignore)
 }
 
-collider_colliding_solids_when_offset :: proc(
-	scene: ^Scene,
+collider_colliding_blocks_when_offset :: proc(
 	c: Collider,
 	offset: Vector2,
+	block_director: ^BlockDirector,
+	collision_director: ^CollisionDirector,
 	ignore: Actor = NO_ACTOR,
 ) -> [dynamic]Actor {
 	offset_collider := c
@@ -39,50 +41,63 @@ collider_colliding_solids_when_offset :: proc(
 		offset_collider.collision_rectangle.offset,
 		offset,
 	)
-	return collider_colliding_solids(scene, offset_collider, ignore)
+	return collider_colliding_solids(offset_collider, block_director, collision_director, ignore)
 }
 
 colliders_collide :: proc(c, d: Collider) -> bool {
 	return rectangles_intersect(c.collision_rectangle, d.collision_rectangle)
 }
 
-collider_colliding_solid :: proc(scene: ^Scene, c: Collider, ignore: Actor) -> Actor {
-	return rectangle_intersecting_solid(scene, c.collision_rectangle, ignore)
+collider_colliding_block :: proc(
+	c: Collider,
+	block_director: ^BlockDirector,
+	collision_director: ^CollisionDirector,
+	ignore: Actor = NO_ACTOR,
+) -> Actor {
+	return rectangle_intersecting_block(
+		c.collision_rectangle,
+		block_director,
+		collision_director,
+		ignore,
+	)
 }
 
 collider_colliding_solids :: proc(
-	scene: ^Scene,
 	c: Collider,
+	block_director: ^BlockDirector,
+	collision_director: ^CollisionDirector,
 	ignore: Actor = NO_ACTOR,
 ) -> [dynamic]Actor {
-	return rectangle_intersecting_solids(scene, c.collision_rectangle, ignore)
+	return rectangle_intersecting_blocks(c.collision_rectangle, block_director, collision_director)
 }
 
-rectangle_intersecting_solid :: proc(
-	scene: ^Scene,
+rectangle_intersecting_block :: proc(
 	r: CollisionRectangle,
-	ignore: Actor,
+	block_director: ^BlockDirector,
+	collision_director: ^CollisionDirector,
+	ignore: Actor = NO_ACTOR,
 ) -> Actor {
-	for actor, &block in scene.blocks {
+	for actor, &block in block_director.blocks {
 		if actor != ignore &&
 		   block.type == .Solid &&
-		   rectangles_intersect(r, scene.colliders[actor].collision_rectangle) {
+		   rectangles_intersect(r, collision_director.colliders[actor].collision_rectangle) {
 			return actor
 		}
 	}
 	return NO_ACTOR
 }
 
-rectangle_intersecting_solids :: proc(
-	scene: ^Scene,
+rectangle_intersecting_blocks :: proc(
 	r: CollisionRectangle,
-	ignore: Actor,
+	block_director: ^BlockDirector,
+	collision_director: ^CollisionDirector,
+	ignore: Actor = NO_ACTOR,
 ) -> [dynamic]Actor {
 	solids: [dynamic]Actor
-	for actor, &block in scene.blocks {
+	for actor, &block in block_director.blocks {
 		if actor != ignore &&
 		   block.type == .Solid &&
-		   rectangles_intersect(r, scene.colliders[actor].collision_rectangle) {
+		   rectangles_intersect(r, collision_director.colliders[actor].collision_rectangle) {
 			append(&solids, actor)
 		}
 	}
@@ -99,13 +114,13 @@ rectangles_intersect :: proc(r, s: CollisionRectangle) -> bool {
 }
 
 collider_collides_jumpthrough :: proc(
-	scene: ^Scene,
 	collider: Collider,
 	jumpthrough_actor: Actor,
 	jumpthroughs_to_ignore: ^[dynamic]Actor,
+	collision_director: ^CollisionDirector,
 	ignore: Actor = NO_ACTOR,
 ) -> bool {
-	jumpthrough_collider := scene.colliders[jumpthrough_actor]
+	jumpthrough_collider := collision_director.colliders[jumpthrough_actor]
 
 	if !colliders_collide_when_offset(collider, jumpthrough_collider, Vector2{0, 1}) {
 		return false
@@ -140,16 +155,24 @@ collider_should_ignore :: proc(actor: Actor, actors_to_ignore: ^[dynamic]Actor) 
 }
 
 collider_colliding_jumpthroughs :: proc(
-	scene: ^Scene,
 	c: Collider,
 	jumpthroughs_to_ignore: ^[dynamic]Actor,
+	block_director: ^BlockDirector,
+	jumpthrough_director: ^JumpthroughDirector,
+	collision_director: ^CollisionDirector,
 	ignore: Actor = NO_ACTOR,
 ) -> [dynamic]Actor {
 	jumpthrough_actors: [dynamic]Actor
 
-	for actor, &block in scene.blocks {
+	for actor, &block in block_director.blocks {
 		if block.type == .Jump_Through &&
-		   collider_collides_jumpthrough(scene, c, actor, jumpthroughs_to_ignore, ignore) {
+		   collider_collides_jumpthrough(
+			   c,
+			   actor,
+			   jumpthroughs_to_ignore,
+			   collision_director,
+			   ignore,
+		   ) {
 			append(&jumpthrough_actors, actor)
 		}
 	}

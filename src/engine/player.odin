@@ -28,7 +28,6 @@ Player_Action :: enum {
 }
 
 Player :: struct {
-	actor:                                  Actor,
 	velocity:                               Vector2,
 	remainder:                              Vector2,
 	acceleration:                           Vector2,
@@ -56,7 +55,6 @@ Player :: struct {
 JUMP_BUFFER: f32 = 0.05
 COYOTE_TIME: f32 = 0.05
 DROP_BUFFER: f32 = 0.05
-//jumpthroughs_to_ignore: [dynamic]Actor
 
 START_HORIZONTAL_VELOCITY: f32 : 2 * 60
 MAX_HORIZONTAL_SPEED: f32 : 8 * 60
@@ -98,34 +96,69 @@ player_init :: proc(player: ^Player) {
 	player.can_move_horizontally = false
 }
 
-// TODO : do we need actor passed in?
-player_update :: proc(scene: ^Scene, actor: Actor, player: ^Player, dt: f32) {
-	player_update_collisions(scene, actor, player)
-	player_update_physics(scene, player, dt)
+player_update :: proc(player_actor: Actor, player: ^Player, game: ^Game, dt: f32) {
+	fmt.println("player update")
+	player_update_collisions(player_actor, player, game)
+	player_update_physics(player, dt)
 	player_update_action(player)
 	player_update_velocity(player, dt)
-	player_update_position(scene, actor, player, dt)
+	player_update_position(player_actor, player, game, dt)
 }
 
-player_update_collisions :: proc(scene: ^Scene, actor: Actor, player: ^Player) {
-	grounds := player_colliding_ground(scene, actor, player)
+player_update_collisions :: proc(player_actor: Actor, player: ^Player, game: ^Game) {
+	grounds := player_colliding_ground(
+		player_actor,
+		player,
+		&game.block_director,
+		&game.jumpthrough_director,
+		&game.collision_director,
+	)
 	player.ground = NO_ACTOR
 	if len(grounds) > 0 {
 		player.ground = grounds[0]
 	}
 
-	player.wall_right = player_colliding_solid_when_offset(scene, actor, player, Vector2{1, 0})
-	player.wall_left = player_colliding_solid_when_offset(scene, actor, player, Vector2{-1, 0})
+	player.wall_right = player_colliding_block_when_offset(
+		player_actor,
+		player,
+		Vector2{1, 0},
+		&game.block_director,
+		&game.collision_director,
+	)
+	player.wall_left = player_colliding_block_when_offset(
+		player_actor,
+		player,
+		Vector2{-1, 0},
+		&game.block_director,
+		&game.collision_director,
+	)
 }
 
-player_colliding_ground :: proc(scene: ^Scene, actor: Actor, player: ^Player) -> [dynamic]Actor {
+player_colliding_ground :: proc(
+	player_actor: Actor,
+	player: ^Player,
+	block_director: ^BlockDirector,
+	jumpthrough_director: ^JumpthroughDirector,
+	collision_director: ^CollisionDirector,
+) -> [dynamic]Actor {
 	if player.velocity.y < 0 {
 		return nil
 	}
 
-	other_actors := player_colliding_solids_when_offset(scene, actor, player, Vector2{0, 1})
+	other_actors := player_colliding_blocks_when_offset(
+		player_actor,
+		Vector2{0, 1},
+		block_director,
+		collision_director,
+	)
 
-	jumpthroughs := player_colliding_jumpthroughs(scene, player)
+	jumpthroughs := player_colliding_jumpthroughs(
+		player_actor,
+		player,
+		block_director,
+		jumpthrough_director,
+		collision_director,
+	)
 	if player.drop_buffer == 0 {
 		append(&other_actors, ..jumpthroughs[:])
 	}
@@ -133,32 +166,58 @@ player_colliding_ground :: proc(scene: ^Scene, actor: Actor, player: ^Player) ->
 	return other_actors
 }
 
-player_colliding_solid_when_offset :: proc(
-	scene: ^Scene,
-	actor: Actor,
+player_colliding_block_when_offset :: proc(
+	player_actor: Actor,
 	player: ^Player,
 	offset: Vector2,
+	block_director: ^BlockDirector,
+	collision_director: ^CollisionDirector,
 ) -> Actor {
-	return collider_colliding_solid_when_offset(scene, scene.colliders[player.actor], offset)
+	return collider_colliding_block_when_offset(
+		collision_director.colliders[player_actor],
+		offset,
+		block_director,
+		collision_director,
+		player_actor,
+	)
 }
 
-player_colliding_solids_when_offset :: proc(
-	scene: ^Scene,
-	actor: Actor,
-	player: ^Player,
+player_colliding_blocks_when_offset :: proc(
+	player_actor: Actor,
 	offset: Vector2,
+	block_director: ^BlockDirector,
+	collision_director: ^CollisionDirector,
 ) -> [dynamic]Actor {
-	return collider_colliding_solids_when_offset(scene, scene.colliders[player.actor], offset)
+	return collider_colliding_blocks_when_offset(
+		collision_director.colliders[player_actor],
+		offset,
+		block_director,
+		collision_director,
+		player_actor,
+	)
 }
 
-player_colliding_jumpthroughs :: proc(scene: ^Scene, player: ^Player) -> [dynamic]Actor {
-	player_collider := scene.colliders[player.actor]
-	player_jumpthroughs_to_ignore := &scene.jumpthroughs_to_ignore_lists[player.actor]
-	return collider_colliding_jumpthroughs(scene, player_collider, player_jumpthroughs_to_ignore)
+
+player_colliding_jumpthroughs :: proc(
+	player_actor: Actor,
+	player: ^Player,
+	block_director: ^BlockDirector,
+	jumpthrough_director: ^JumpthroughDirector,
+	collision_director: ^CollisionDirector,
+) -> [dynamic]Actor {
+	player_collider := collision_director.colliders[player_actor]
+	player_jumpthroughs_to_ignore := &jumpthrough_director.jumpthroughs_to_ignore_lists[player_actor]
+	return collider_colliding_jumpthroughs(
+		player_collider,
+		player_jumpthroughs_to_ignore,
+		block_director,
+		jumpthrough_director,
+		collision_director,
+	)
 }
 
 // TODO: move velocity out of here?
-player_update_physics :: proc(scene: ^Scene, player: ^Player, dt: f32) {
+player_update_physics :: proc(player: ^Player, dt: f32) {
 	if player.ground != NO_ACTOR && player.velocity.y >= 0 {
 		if player.physics_state != .On_Ground {
 			player.physics_state = .On_Ground
@@ -169,7 +228,7 @@ player_update_physics :: proc(scene: ^Scene, player: ^Player, dt: f32) {
 	} else {
 		if player.physics_state != .In_Air {
 			player.physics_state = .In_Air
-			player_reset_air_physics(scene, player)
+			player_reset_air_physics(player)
 		}
 	}
 
@@ -192,7 +251,7 @@ player_reset_ground_physics :: proc(player: ^Player) {
 	player.deceleration = GROUND_DECELERATION
 }
 
-player_reset_air_physics :: proc(scene: ^Scene, player: ^Player) {
+player_reset_air_physics :: proc(player: ^Player) {
 	player.acceleration.x = AIR_ACCELERATION
 	player.acceleration.y = GRAVITY
 	player.resistance = AIR_RESISTANCE
@@ -399,26 +458,26 @@ player_update_vertical_velocity :: proc(player: ^Player, dt: f32) {
 	}
 }
 
-player_update_position :: proc(scene: ^Scene, actor: Actor, player: ^Player, dt: f32) {
+player_update_position :: proc(player_actor: Actor, player: ^Player, game: ^Game, dt: f32) {
 	subpixel_move_through_displacement(
-		scene,
-		actor,
+		player_actor,
 		Player,
 		player,
 		player.velocity.x,
 		&player.remainder.x,
+		game,
 		player_attempt_move_x,
 		player_move_x,
 		player_collide_x,
 		dt,
 	)
 	subpixel_move_through_displacement(
-		scene,
-		actor,
+		player_actor,
 		Player,
 		player,
 		player.velocity.y,
 		&player.remainder.y,
+		game,
 		player_attempt_move_y,
 		player_move_y,
 		player_collide_y,
@@ -426,8 +485,20 @@ player_update_position :: proc(scene: ^Scene, actor: Actor, player: ^Player, dt:
 	)
 }
 
-player_attempt_move_x :: proc(scene: ^Scene, actor: Actor, player: ^Player, offset: f32) -> bool {
-	if player_colliding_solid_when_offset(scene, actor, player, Vector2{offset, 0}) != NO_ACTOR {
+player_attempt_move_x :: proc(
+	player_actor: Actor,
+	player: ^Player,
+	offset: f32,
+	game: ^Game,
+) -> bool {
+	if player_colliding_block_when_offset(
+		   player_actor,
+		   player,
+		   Vector2{offset, 0},
+		   &game.block_director,
+		   &game.collision_director,
+	   ) !=
+	   NO_ACTOR {
 		player_collide_x(player)
 		return false
 	}
@@ -435,15 +506,35 @@ player_attempt_move_x :: proc(scene: ^Scene, actor: Actor, player: ^Player, offs
 	return true
 }
 
-player_attempt_move_y :: proc(scene: ^Scene, actor: Actor, player: ^Player, offset: f32) -> bool {
-	solid_actor := player_colliding_solid_when_offset(scene, actor, player, Vector2{0, offset})
+player_attempt_move_y :: proc(
+	player_actor: Actor,
+	player: ^Player,
+	offset: f32,
+	game: ^Game,
+) -> bool {
+	solid_actor := player_colliding_block_when_offset(
+		player_actor,
+		player,
+		Vector2{0, offset},
+		&game.block_director,
+		&game.collision_director,
+	)
 
 	if solid_actor == NO_ACTOR && offset > 0 {
-		jumpthroughs := player_colliding_jumpthroughs(scene, player)
+		jumpthroughs := player_colliding_jumpthroughs(
+			player_actor,
+			player,
+			&game.block_director,
+			&game.jumpthrough_director,
+			&game.collision_director,
+		)
 		if len(jumpthroughs) > 0 {
 			solid_actor = jumpthroughs[0]
 			if player.drop_buffer > 0 {
-				append(&scene.jumpthroughs_to_ignore_lists[player.actor], ..jumpthroughs[:])
+				append(
+					&game.jumpthrough_director.jumpthroughs_to_ignore_lists[player_actor],
+					..jumpthroughs[:],
+				)
 				solid_actor = NO_ACTOR
 				player.drop_buffer = 0
 			}
@@ -471,25 +562,46 @@ player_collide_y :: proc(player: ^Player) {
 	player.remainder.y = 0
 }
 
-player_move_x :: proc(scene: ^Scene, actor: Actor, player: ^Player, offset: f32) {
-	player_move(scene, actor, player, Vector2{offset, 0})
+player_move_x :: proc(player_actor: Actor, offset: f32, game: ^Game) {
+	player_move(
+		player_actor,
+		Vector2{offset, 0},
+		&game.transform_director,
+		&game.collision_director,
+	)
 }
 
-player_move_y :: proc(scene: ^Scene, actor: Actor, player: ^Player, offset: f32) {
-	player_move(scene, actor, player, Vector2{0, offset})
+player_move_y :: proc(player_actor: Actor, offset: f32, game: ^Game) {
+	player_move(
+		player_actor,
+		Vector2{0, offset},
+		&game.transform_director,
+		&game.collision_director,
+	)
 }
 
-player_move :: proc(scene: ^Scene, actor: Actor, player: ^Player, offset: Vector2) {
-	transform := &scene.transforms[actor]
-	collider := &scene.colliders[actor]
+player_move :: proc(
+	player_actor: Actor,
+	offset: Vector2,
+	transform_director: ^TransformDirector,
+	collision_director: ^CollisionDirector,
+) {
+	transform := &transform_director.transforms[player_actor]
+	collider := &collision_director.colliders[player_actor]
 
 	transform.position = add(transform.position, offset)
 	collider.collision_rectangle.offset = transform.position
 }
 
-player_render :: proc(scene: ^Scene, player: ^Player) {
-	transform := scene.transforms[player.actor]
-	collider := scene.colliders[player.actor]
+player_render :: proc(
+	player_actor: Actor,
+	player: ^Player,
+	transform_director: ^TransformDirector,
+	collision_director: ^CollisionDirector,
+) {
+	fmt.println("rendering player")
+	transform := transform_director.transforms[player_actor]
+	collider := collision_director.colliders[player_actor]
 
 	rl.DrawRectangleV(
 		rl.Vector2{transform.position.x, transform.position.y},
@@ -507,4 +619,15 @@ player_render :: proc(scene: ^Scene, player: ^Player) {
 		rl.Vector2{facing_direction_line_x, transform.position.y + 31},
 		rl.YELLOW,
 	)
+
+	v: Vector2 = normalize(player.velocity)
+	DEBUG_GVL: f32 = 32
+	gv: GeometricVector2 = {
+		x_from = transform.position.x,
+		y_from = transform.position.y,
+		x_to   = transform.position.x + DEBUG_GVL * v.x,
+		y_to   = transform.position.y + DEBUG_GVL * v.y,
+	}
+
+	//geometric_vector_render(gv)
 }

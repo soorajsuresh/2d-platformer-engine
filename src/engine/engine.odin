@@ -16,32 +16,59 @@ Engine :: struct {
 Actor :: distinct u32
 NO_ACTOR :: Actor(0)
 
+Game :: struct {
+	scene:                Scene,
+	player_director:      PlayerDirector,
+	block_director:       BlockDirector,
+	jumpthrough_director: JumpthroughDirector,
+	transform_director:   TransformDirector,
+	collision_director:   CollisionDirector,
+}
+
 Scene :: struct {
-	actors:                       [dynamic]Actor,
-	next_actor:                   Actor,
-	transforms:                   map[Actor]Transform,
-	colliders:                    map[Actor]Collider,
-	jumpthroughs_to_ignore_lists: map[Actor]([dynamic]Actor),
-	player:                       Player,
-	blocks:                       map[Actor]Block,
+	actors:     [dynamic]Actor,
+	next_actor: Actor,
+	/*jumpthroughs_to_ignore_lists: map[Actor]([dynamic]Actor),*/
+}
+
+PlayerDirector :: struct {
+	actor:  Actor,
+	player: Player,
+}
+
+BlockDirector :: struct {
+	blocks: map[Actor]Block,
+}
+
+JumpthroughDirector :: struct {
+	jumpthroughs_to_ignore_lists: map[Actor][dynamic]Actor,
+}
+
+TransformDirector :: struct {
+	transforms: map[Actor]Transform,
+}
+
+CollisionDirector :: struct {
+	colliders: map[Actor]Collider,
 }
 
 run :: proc() {
 	engine: Engine
 	engine_init(&engine)
 
-	scene: Scene
-	scene_init(&scene)
+	game: Game
+	game_init(&game)
 
 	rl.InitWindow(512, 288, "2D Platformer Engine")
-	//rl.SetTargetFPS(TARGET_FPS)
+	rl.SetTargetFPS(TARGET_FPS)
 
 	for !rl.WindowShouldClose() {
-		update(&engine, &scene)
-		render(&scene)
+		fmt.println("test")
+		update(&engine, &game)
+		render(&game)
 	}
 
-	scene_end(&scene)
+	game_end(&game)
 
 	rl.CloseWindow()
 }
@@ -52,46 +79,88 @@ engine_init :: proc(engine: ^Engine) {
 	engine.time_scale = 1
 }
 
-scene_init :: proc(scene: ^Scene) {
-	scene.transforms = make(map[Actor]Transform)
-	scene.colliders = make(map[Actor]Collider)
-	scene.jumpthroughs_to_ignore_lists = make(map[Actor]([dynamic]Actor))
+game_init :: proc(game: ^Game) {
+	player_director: PlayerDirector
+	player_director_init(&player_director)
 
-	player_create(scene, Vector2{512 - 128, 64})
+	block_director: BlockDirector
+	block_director_init(&block_director)
 
-	scene.blocks = make(map[Actor]Block)
-	block_create(scene, Vector2{512 - 128, 128}, Vector2{32, 32})
-	block_create(scene, Vector2{512 - 128, 128}, Vector2{32, 32})
-	block_create(scene, Vector2{512 - 96, 128}, Vector2{32, 32})
-	block_create(scene, Vector2{32, 160}, Vector2{64, 32})
-	for x := 0; x < 512; x += 32 {
-		block_create(scene, Vector2{f32(x), 256}, Vector2{32, 32})
-	}
-	for y := 0; y < 288; y += 32 {
-		block_create(scene, Vector2{0, f32(y)}, size = Vector2{32, 32})
-		block_create(scene, Vector2{512 - 32, f32(y)}, size = Vector2{32, 32})
-	}
-	jump_through_block_create(scene, Vector2{256, 224}, size = Vector2{32, 32})
-	jump_through_block_create(scene, Vector2{256, 224 - 32}, size = Vector2{32, 32})
-	jump_through_block_create(scene, Vector2{256 + 32, 224 - 32}, size = Vector2{32, 32})
-	jump_through_block_create(scene, Vector2{256 + 64, 224 - 32}, size = Vector2{32, 32})
-	jump_through_block_create(scene, Vector2{256 + 96, 224 - 32}, size = Vector2{32, 32})
-	falling_block_create(scene, Vector2{512 - 128 - 32, 128}, Vector2{32, 32})
+	jumpthrough_director: JumpthroughDirector
+	jumpthrough_director_init(&jumpthrough_director)
 
-	for x := 96; x < 320; x += 32 {
-		falling_block_create(scene, Vector2{f32(x), 128}, Vector2{32, 32})
-	}
+	transform_director: TransformDirector
+	transform_director_init(&transform_director)
 
-	block_create(scene, Vector2{512 - 128 - 32, 128 - 32}, Vector2{32, 32}, .Jump_Through, true)
-	block_create(scene, Vector2{512 - 128 - 32, 128 - 64}, Vector2{32, 32}, .Jump_Through, true)
-	block_create(scene, Vector2{512 - 128 - 32, 128 - 96}, Vector2{32, 32}, .Jump_Through, true)
+	collision_director: CollisionDirector
+	collision_director_init(&collision_director)
+
+	scene: Scene
+	scene_init(&scene, game)
+	game.scene = scene
 }
 
-player_create :: proc(scene: ^Scene, position: Vector2) {
-	actor := actor_create(scene)
+player_director_init :: proc(player_director: ^PlayerDirector) {
+	//player_director.players = make(map[Actor]Player)
+}
+
+block_director_init :: proc(block_director: ^BlockDirector) {
+	block_director.blocks = make(map[Actor]Block)
+}
+
+jumpthrough_director_init :: proc(jumpthrough_director: ^JumpthroughDirector) {
+	jumpthrough_director.jumpthroughs_to_ignore_lists = make(map[Actor][dynamic]Actor)
+}
+
+transform_director_init :: proc(transform_director: ^TransformDirector) {
+	transform_director.transforms = make(map[Actor]Transform)
+}
+
+collision_director_init :: proc(collision_director: ^CollisionDirector) {
+	collision_director.colliders = make(map[Actor]Collider)
+}
+
+scene_init :: proc(scene: ^Scene, game: ^Game) {
+	//scene.jumpthroughs_to_ignore_lists = make(map[Actor]([dynamic]Actor))
+
+	player_create(Vector2{512 - 128, 64}, scene, game)
+
+	block_create(Vector2{512 - 128, 128}, Vector2{32, 32}, scene, game)
+	block_create(Vector2{512 - 128, 128}, Vector2{32, 32}, scene, game)
+	block_create(Vector2{512 - 96, 128}, Vector2{32, 32}, scene, game)
+	block_create(Vector2{32, 160}, Vector2{64, 32}, scene, game)
+	for x := 0; x < 512; x += 32 {
+		block_create(Vector2{f32(x), 256}, Vector2{32, 32}, scene, game)
+	}
+	for y := 0; y < 288; y += 32 {
+		block_create(Vector2{0, f32(y)}, Vector2{32, 32}, scene, game)
+		block_create(Vector2{512 - 32, f32(y)}, Vector2{32, 32}, scene, game)
+	}
+
+	// some jump through and falling blocks
+	jump_through_block_create(Vector2{256, 224}, Vector2{32, 32}, scene, game)
+	jump_through_block_create(Vector2{256, 224 - 32}, Vector2{32, 32}, scene, game)
+	jump_through_block_create(Vector2{256 + 32, 224 - 32}, Vector2{32, 32}, scene, game)
+	jump_through_block_create(Vector2{256 + 64, 224 - 32}, Vector2{32, 32}, scene, game)
+	jump_through_block_create(Vector2{256 + 96, 224 - 32}, Vector2{32, 32}, scene, game)
+	falling_block_create(Vector2{512 - 128 - 32, 128}, Vector2{32, 32}, scene, game)
+
+	for x := 96; x < 320; x += 32 {
+		falling_block_create(Vector2{f32(x), 128}, Vector2{32, 32}, scene, game)
+	}
+
+	/*block_create(scene, Vector2{512 - 128 - 32, 128 - 32}, Vector2{32, 32}, .Jump_Through, true)
+	block_create(scene, Vector2{512 - 128 - 32, 128 - 64}, Vector2{32, 32}, .Jump_Through, true)
+	block_create(scene, Vector2{512 - 128 - 32, 128 - 96}, Vector2{32, 32}, .Jump_Through, true)*/
+}
+
+player_create :: proc(position: Vector2, scene: ^Scene, game: ^Game) {
+	actor := actor_create_and_add(scene)
 
 	player: Player
-	player.actor = actor
+	player_init(&player)
+
+	jumpthroughs_to_ignore_list := make([dynamic]Actor)
 
 	transform := Transform {
 		position = position,
@@ -101,64 +170,59 @@ player_create :: proc(scene: ^Scene, position: Vector2) {
 		collision_rectangle = CollisionRectangle{position, Vector2{32, 32}},
 	}
 
-	jumpthroughs_to_ignore_list := make([dynamic]Actor)
-
-	player_init(&player)
-
-	player_add(scene, actor, player)
-	transform_add(scene, actor, transform)
-	collider_add(scene, actor, collider)
-	jumpthroughs_to_ignore_add(scene, actor, jumpthroughs_to_ignore_list)
+	player_add(actor, &player, &game.player_director)
+	jumpthroughs_to_ignore_add(actor, jumpthroughs_to_ignore_list, &game.jumpthrough_director)
+	transform_add(actor, &transform, &game.transform_director)
+	collider_add(actor, &collider, &game.collision_director)
 }
 
-actor_create :: proc(scene: ^Scene) -> Actor {
+actor_create_and_add :: proc(scene: ^Scene) -> Actor {
 	actor := scene.next_actor
 	scene.next_actor += 1
 	append(&scene.actors, actor)
 	return actor
 }
 
-player_add :: proc(scene: ^Scene, actor: Actor, player: Player) {
-	scene.player = player
+player_add :: proc(actor: Actor, player: ^Player, player_director: ^PlayerDirector) {
+	player_director.actor = actor
+	player_director.player = player^
 }
 
-transform_add :: proc(scene: ^Scene, actor: Actor, transform: Transform) {
-	scene.transforms[actor] = transform
+transform_add :: proc(
+	actor: Actor,
+	transform: ^Transform,
+	transform_director: ^TransformDirector,
+) {
+	transform_director.transforms[actor] = transform^
 }
 
-collider_add :: proc(scene: ^Scene, actor: Actor, collider: Collider) {
-	scene.colliders[actor] = collider
+collider_add :: proc(actor: Actor, collider: ^Collider, collision_director: ^CollisionDirector) {
+	collision_director.colliders[actor] = collider^
 }
 
 jumpthroughs_to_ignore_add :: proc(
-	scene: ^Scene,
 	actor: Actor,
 	jumpthroughs_to_ignore_list: [dynamic]Actor,
+	jumpthrough_director: ^JumpthroughDirector,
 ) {
-	scene.jumpthroughs_to_ignore_lists[actor] = jumpthroughs_to_ignore_list
+	jumpthrough_director.jumpthroughs_to_ignore_lists[actor] = jumpthroughs_to_ignore_list
 }
 
 block_create :: proc(
-	scene: ^Scene,
 	position: Vector2,
 	size: Vector2,
+	scene: ^Scene,
+	game: ^Game,
 	type: Block_Type = .Solid,
 	falling: bool = false,
 ) {
-	actor := actor_create(scene)
+	actor := actor_create_and_add(scene)
 
 	block := Block {
 		type = type,
 	}
 
-	transform := Transform {
-		position = position,
-	}
-
-	collider := Collider {
-		collision_rectangle = CollisionRectangle{position, size},
-	}
-
+	// TODO: Block init? Just for symmetry with player
 	// TODO: Falling Component?
 	if !falling {
 		block.has_falling = false
@@ -170,31 +234,40 @@ block_create :: proc(
 		}
 	}
 
-	block_add(scene, actor, block)
-	transform_add(scene, actor, transform)
-	collider_add(scene, actor, collider)
+	transform := Transform {
+		position = position,
+	}
+
+	collider := Collider {
+		collision_rectangle = CollisionRectangle{position, size},
+	}
+
+
+	block_add(actor, &block, &game.block_director)
+	transform_add(actor, &transform, &game.transform_director)
+	collider_add(actor, &collider, &game.collision_director)
 }
 
-jump_through_block_create :: proc(scene: ^Scene, position, size: Vector2) {
-	block_create(scene, position, size, .Jump_Through)
+jump_through_block_create :: proc(position, size: Vector2, scene: ^Scene, game: ^Game) {
+	block_create(position, size, scene, game, .Jump_Through)
 }
 
-falling_block_create :: proc(scene: ^Scene, position, size: Vector2) {
-	block_create(scene, position, size, .Solid, falling = true)
+falling_block_create :: proc(position, size: Vector2, scene: ^Scene, game: ^Game) {
+	block_create(position, size, scene, game, .Solid, falling = true)
 }
 
-block_add :: proc(scene: ^Scene, actor: Actor, block: Block) {
-	scene.blocks[actor] = block
+block_add :: proc(actor: Actor, block: ^Block, block_director: ^BlockDirector) {
+	block_director.blocks[actor] = block^
 }
 
-update :: proc(engine: ^Engine, scene: ^Scene) {
+update :: proc(engine: ^Engine, game: ^Game) {
 	engine.time_scale = 0.25 if input.ctrl else 1
 	dt: f32 = rl.GetFrameTime() * engine.time_scale
 
 	input_update()
 
 	if input.restart_pressed {
-		scene_restart(scene)
+		game_restart(game)
 	}
 
 	if engine.step_through {
@@ -204,89 +277,100 @@ update :: proc(engine: ^Engine, scene: ^Scene) {
 
 		if engine.should_update {
 
-			scene_update(scene, dt)
+			game_update(game, dt)
 
 			engine.should_update = false
 		}
 	} else {
-		scene_update(scene, dt)
+		game_update(game, dt)
 	}
 }
 
-scene_update :: proc(scene: ^Scene, dt: f32) {
-	player_update(scene, scene.player.actor, &scene.player, dt)
-	falling_blocks_update(scene, dt)
+game_update :: proc(game: ^Game, dt: f32) {
+	player_director := &game.player_director
+	player_update(player_director.actor, &player_director.player, game, dt)
+
+	falling_blocks_update(game, dt)
 }
 
-falling_blocks_update :: proc(scene: ^Scene, dt: f32) {
-	for actor, &block in scene.blocks {
+falling_blocks_update :: proc(game: ^Game, dt: f32) {
+	for actor, &block in game.block_director.blocks {
 		if block.has_falling {
-			falling_block_update(scene, actor, &block, dt)
+			falling_block_update(actor, &block, game, dt)
 		}
 	}
 }
 
-scene_restart :: proc(scene: ^Scene) {
-	scene.next_actor = 0
-	clear(&scene.actors)
-	clear(&scene.transforms)
-	clear(&scene.colliders)
-	for _, &list in scene.jumpthroughs_to_ignore_lists {
+game_restart :: proc(game: ^Game) {
+	game.scene.next_actor = 0
+	clear(&game.scene.actors)
+	clear(&game.block_director.blocks)
+	for _, &list in game.jumpthrough_director.jumpthroughs_to_ignore_lists {
 		clear(&list)
 	}
-	clear(&scene.jumpthroughs_to_ignore_lists)
-	clear(&scene.blocks)
-	scene_init(scene)
+	clear(&game.jumpthrough_director.jumpthroughs_to_ignore_lists)
+	clear(&game.transform_director.transforms)
+	clear(&game.collision_director.colliders)
+	scene_init(&game.scene, game)
 }
 
-scene_end :: proc(scene: ^Scene) {
-	delete(scene.actors)
-	delete(scene.transforms)
-	delete(scene.colliders)
-	for _, &list in scene.jumpthroughs_to_ignore_lists {
+game_end :: proc(game: ^Game) {
+	delete(game.scene.actors)
+	delete(game.block_director.blocks)
+	for _, &list in game.jumpthrough_director.jumpthroughs_to_ignore_lists {
 		delete(list)
 	}
-	delete(scene.blocks)
+	delete(game.jumpthrough_director.jumpthroughs_to_ignore_lists)
+	delete(game.transform_director.transforms)
+	delete(game.collision_director.colliders)
 }
 
-render :: proc(scene: ^Scene) {
+render :: proc(game: ^Game) {
 	rl.BeginDrawing()
 	rl.ClearBackground(rl.BLACK)
 
-	scene_render(scene)
+	scene_render(&game.scene, game)
 
 	if DEBUG {
-		debug_render(scene)
+		debug_render(game)
 	}
 
 	rl.EndDrawing()
 }
 
-scene_render :: proc(scene: ^Scene) {
-	player_render(scene, &scene.player)
+scene_render :: proc(scene: ^Scene, game: ^Game) {
+	player_render(
+		game.player_director.actor,
+		&game.player_director.player,
+		&game.transform_director,
+		&game.collision_director,
+	)
 
-	for actor, &block in scene.blocks {
+	for actor, &block in game.block_director.blocks {
 		if block.type == .Jump_Through {
-			jump_through_block_render(scene, actor)
+			jump_through_block_render(actor, &game.transform_director, &game.collision_director)
 		} else {
 			if !block.has_falling {
-				block_render(scene, actor)
+				block_render(actor, &game.transform_director, &game.collision_director)
 			} else {
-				falling_block_render(scene, actor)
+				falling_block_render(actor, &game.transform_director, &game.collision_director)
 			}
 		}
 	}
 }
 
-debug_render :: proc(scene: ^Scene) {
-
-	player := &scene.player
-	collider := scene.colliders[player.actor]
+debug_render :: proc(game: ^Game) {
+	player_actor := game.player_director.actor
+	player := &game.player_director.player
+	transform_director := &game.transform_director
+	collider := &game.collision_director.colliders[player_actor]
 	collision_rectangle_render(&collider.collision_rectangle)
-	for actor, &block in scene.blocks {
-		collider := scene.colliders[actor]
+	for actor, &block in game.block_director.blocks {
+		collider := game.collision_director.colliders[actor]
 		collision_rectangle_render(&collider.collision_rectangle)
 	}
+
+	fmt.println("player velocity x", player.velocity.x)
 
 	text := fmt.ctprint(
 		"\n",
@@ -327,6 +411,12 @@ debug_render :: proc(scene: ^Scene) {
 		player.air_jumps_remaining,
 		" / ",
 		player.air_jumps,
+		"\n",
+		"position.x",
+		transform_director.transforms[player_actor].position.x,
+		"\n",
+		"position.y",
+		transform_director.transforms[player_actor].position.y,
 		"\n",
 		"velocity.x: ",
 		player.velocity.x,

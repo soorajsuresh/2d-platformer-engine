@@ -1,7 +1,7 @@
 package engine
 
-import "core:fmt"
 import rl "vendor:raylib"
+
 
 Falling :: struct {
 	velocity:     Vector2,
@@ -17,33 +17,45 @@ Falling_Block_State :: enum {
 	Landed,
 }
 
-falling_block_update :: proc(scene: ^Scene, actor: Actor, block: ^Block, dt: f32) {
-	player_grounds := player_colliding_ground(scene, actor, &scene.player)
+falling_block_update :: proc(block_actor: Actor, block: ^Block, game: ^Game, dt: f32) {
+	player_grounds := player_colliding_ground(
+		game.player_director.actor,
+		&game.player_director.player,
+		&game.block_director,
+		&game.jumpthrough_director,
+		&game.collision_director,
+	)
 	for ground in player_grounds {
-		if actor == ground {
+		if block_actor == ground {
 			block.falling.state = .Falling
 			break
 		}
 	}
 
 	if block.falling.state == .Falling {
-		falling_block_collect_riders(scene, actor, block)
+		falling_block_collect_riders(block_actor, block, game)
 		falling_block_update_velocity(block, dt)
-		falling_block_update_position(scene, actor, block, dt)
+		falling_block_update_position(block_actor, block, game, dt)
 	}
 }
 
-falling_block_collect_riders :: proc(scene: ^Scene, actor: Actor, block: ^Block) {
-	block_collider := scene.colliders[actor]
-	player_actor := scene.player.actor
-	player_collider := scene.colliders[player_actor]
+falling_block_collect_riders :: proc(block_actor: Actor, block: ^Block, game: ^Game) {
+	block_collider := &game.collision_director.colliders[block_actor]
+	player_actor := game.player_director.actor
+	player_collider := game.collision_director.colliders[player_actor]
 
 	clear(&block.falling.riders)
 
 	// player
-	player_grounds := player_colliding_ground(scene, actor, &scene.player)
+	player_grounds := player_colliding_ground(
+		game.player_director.actor,
+		&game.player_director.player,
+		&game.block_director,
+		&game.jumpthrough_director,
+		&game.collision_director,
+	)
 	for ground in player_grounds {
-		if actor == ground {
+		if block_actor == ground {
 			append(&block.falling.riders, player_actor)
 			break
 		}
@@ -62,19 +74,19 @@ falling_block_update_velocity :: proc(block: ^Block, dt: f32) {
 	block.falling.velocity = add(block.falling.velocity, scale(dt, block.falling.acceleration))
 }
 
-falling_block_update_position :: proc(scene: ^Scene, actor: Actor, block: ^Block, dt: f32) {
+falling_block_update_position :: proc(block_actor: Actor, block: ^Block, game: ^Game, dt: f32) {
 	displacement := subpixel_compute_displacement(
 		block.falling.velocity.y,
 		&block.falling.remainder.y,
 		dt,
 	)
 	move_through_displacement(
-		scene,
-		actor,
+		block_actor,
 		Block,
 		block,
 		block.falling.velocity.y,
 		displacement,
+		game,
 		falling_block_attempt_move_y,
 		falling_block_move_y,
 		falling_block_collide_y,
@@ -82,44 +94,49 @@ falling_block_update_position :: proc(scene: ^Scene, actor: Actor, block: ^Block
 
 	for rider in block.falling.riders {
 		switch {
-		case rider == scene.player.actor:
+		case rider == game.player_director.actor:
 			move_through_displacement(
-				scene,
-				scene.player.actor,
+				game.player_director.actor,
 				Player,
-				&scene.player,
+				&game.player_director.player,
 				block.falling.velocity.y,
 				displacement,
+				game,
 				player_attempt_move_y,
 				player_move_y,
 				player_collide_y,
 			)
-		case rider in scene.blocks:
-			block := scene.blocks[rider]
+		/*case rider in &game.block_director.blocks:
+			block := &game.block_director.blocks[rider]
 			if block.has_falling {
 				move_through_displacement(
-					scene,
 					rider,
 					Block,
-					&scene.blocks[rider],
+					&game.block_director.blocks[rider],
 					block.falling.velocity.y,
 					displacement,
+					game,
 					falling_block_attempt_move_y,
 					falling_block_move_y,
 					falling_block_collide_y,
 				)
-			}
+			}*/
 		}
 	}
 }
 
 falling_block_attempt_move_y :: proc(
-	scene: ^Scene,
-	actor: Actor,
+	block_actor: Actor,
 	block: ^Block,
 	offset: f32,
+	game: ^Game,
 ) -> bool {
-	solid_actor := falling_block_colliding_solid_when_offset(scene, actor, Vector2{0, offset})
+	solid_actor := falling_block_colliding_block_when_offset(
+		block_actor,
+		block,
+		Vector2{0, offset},
+		game,
+	)
 
 	if solid_actor != NO_ACTOR {
 		falling_block_collide_y(block)
@@ -129,28 +146,30 @@ falling_block_attempt_move_y :: proc(
 	return true
 }
 
-falling_block_colliding_solid_when_offset :: proc(
-	scene: ^Scene,
-	actor: Actor,
+falling_block_colliding_block_when_offset :: proc(
+	block_actor: Actor,
+	block: ^Block,
 	offset: Vector2,
+	game: ^Game,
 ) -> Actor {
-	solid_actor := collider_colliding_solid_when_offset(
-		scene,
-		scene.colliders[actor],
+	solid_actor := collider_colliding_block_when_offset(
+		game.collision_director.colliders[block_actor],
 		offset,
-		actor,
+		&game.block_director,
+		&game.collision_director,
+		block_actor,
 	)
 	if solid_actor != NO_ACTOR {
 		return solid_actor
 	}
 
-	for other_actor, &other_block in scene.blocks {
+	for other_actor, &other_block in &game.block_director.blocks {
 		if other_block.type != .Jump_Through {
 			continue
 		}
 
-		block_collider := scene.colliders[actor]
-		other_block_collider := scene.colliders[other_actor]
+		block_collider := game.collision_director.colliders[block_actor]
+		other_block_collider := game.collision_director.colliders[other_actor]
 		if !colliders_collide_when_offset(block_collider, other_block_collider, Vector2{0, 1}) {
 			continue
 		}
@@ -164,20 +183,26 @@ falling_block_colliding_solid_when_offset :: proc(
 	return NO_ACTOR
 }
 
-falling_block_colliding_solid_actors_when_offset :: proc(
-	scene: ^Scene,
-	actor: Actor,
+falling_block_colliding_blocks_when_offset :: proc(
+	block_actor: Actor,
 	offset: Vector2,
+	game: ^Game,
 ) -> [dynamic]Actor {
-	actors := collider_colliding_solids_when_offset(scene, scene.colliders[actor], offset, actor)
+	actors := collider_colliding_blocks_when_offset(
+		game.collision_director.colliders[block_actor],
+		offset,
+		&game.block_director,
+		&game.collision_director,
+		block_actor,
+	)
 
-	for other_actor, &other_block in scene.blocks {
+	for other_actor, &other_block in &game.block_director.blocks {
 		if other_block.type != .Jump_Through {
 			continue
 		}
 
-		block_collider := scene.colliders[actor]
-		other_block_collider := scene.colliders[other_actor]
+		block_collider := game.collision_director.colliders[block_actor]
+		other_block_collider := game.collision_director.colliders[other_actor]
 		if !colliders_collide_when_offset(block_collider, other_block_collider, offset) {
 			continue
 		}
@@ -197,16 +222,20 @@ falling_block_collide_y :: proc(block: ^Block) {
 	block.falling.remainder.y = 0
 }
 
-falling_block_move_y :: proc(scene: ^Scene, actor: Actor, block: ^Block, offset: f32) {
-	transform := &scene.transforms[actor]
-	collider := &scene.colliders[actor]
+falling_block_move_y :: proc(block_actor: Actor, offset: f32, game: ^Game) {
+	transform := &game.transform_director.transforms[block_actor]
+	collider := &game.collision_director.colliders[block_actor]
 	transform.position = add(transform.position, Vector2{0, offset})
 	collider.collision_rectangle.offset = transform.position
 }
 
-falling_block_render :: proc(scene: ^Scene, actor: Actor) {
-	transform := scene.transforms[actor]
-	collider := scene.colliders[actor]
+falling_block_render :: proc(
+	actor: Actor,
+	transform_director: ^TransformDirector,
+	collision_director: ^CollisionDirector,
+) {
+	transform := &transform_director.transforms[actor]
+	collider := &collision_director.colliders[actor]
 	w, h := collider.collision_rectangle.size.x, collider.collision_rectangle.size.y
 	rl.DrawRectangleV(
 		rl.Vector2{transform.position.x, transform.position.y},
