@@ -6,6 +6,10 @@ sign :: proc(x: f32) -> f32 {
 	return 1 if x > 0 else -1 if x < 0 else 0
 }
 
+in_interval :: proc(value, min, max: f32) -> bool {
+	return value >= min && value <= max
+}
+
 Vector2 :: struct {
 	x, y: f32,
 }
@@ -28,7 +32,7 @@ length :: proc(a: Vector2) -> f32 {
 
 normalize :: proc(a: Vector2) -> Vector2 {
 	length: f32 = length(a)
-	return Vector2{a.x / length, a.y / length}
+	return length != 0 ? Vector2{a.x / length, a.y / length} : Vector2{}
 }
 
 zero :: proc(a: Vector2) -> bool {

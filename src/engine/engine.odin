@@ -16,19 +16,17 @@ Engine :: struct {
 Actor :: distinct u32
 NO_ACTOR :: Actor(0)
 
-Game :: struct {
-	scene:                Scene,
-	player_director:      PlayerDirector,
-	block_director:       BlockDirector,
-	jumpthrough_director: JumpthroughDirector,
-	transform_director:   TransformDirector,
-	collision_director:   CollisionDirector,
-}
-
 Scene :: struct {
 	actors:     [dynamic]Actor,
 	next_actor: Actor,
-	/*jumpthroughs_to_ignore_lists: map[Actor]([dynamic]Actor),*/
+}
+
+TILE_SIZE: int = 32
+TILE_COLUMNS: int = 512 / TILE_SIZE
+TILE_ROWS: int = 288 / TILE_SIZE
+
+TileDirector :: struct {
+	tiles: [dynamic]Tile,
 }
 
 PlayerDirector :: struct {
@@ -52,6 +50,16 @@ CollisionDirector :: struct {
 	colliders: map[Actor]Collider,
 }
 
+Game :: struct {
+	tile_director:        TileDirector,
+	player_director:      PlayerDirector,
+	block_director:       BlockDirector,
+	jumpthrough_director: JumpthroughDirector,
+	transform_director:   TransformDirector,
+	collision_director:   CollisionDirector,
+	scene:                Scene,
+}
+
 run :: proc() {
 	engine: Engine
 	engine_init(&engine)
@@ -63,7 +71,6 @@ run :: proc() {
 	rl.SetTargetFPS(TARGET_FPS)
 
 	for !rl.WindowShouldClose() {
-		fmt.println("test")
 		update(&engine, &game)
 		render(&game)
 	}
@@ -80,65 +87,44 @@ engine_init :: proc(engine: ^Engine) {
 }
 
 game_init :: proc(game: ^Game) {
-	player_director: PlayerDirector
-	player_director_init(&player_director)
+	game.tile_director.tiles = make([dynamic]Tile)
+	for y in 0 ..< TILE_ROWS {
+		for x in 0 ..< TILE_COLUMNS {
+			tile_create({f32(x * TILE_SIZE), f32(y * TILE_SIZE)}, &game.tile_director)
+		}
+	}
 
-	block_director: BlockDirector
-	block_director_init(&block_director)
-
-	jumpthrough_director: JumpthroughDirector
-	jumpthrough_director_init(&jumpthrough_director)
-
-	transform_director: TransformDirector
-	transform_director_init(&transform_director)
-
-	collision_director: CollisionDirector
-	collision_director_init(&collision_director)
+	game.block_director.blocks = make(map[Actor]Block)
+	game.jumpthrough_director.jumpthroughs_to_ignore_lists = make(map[Actor][dynamic]Actor)
+	game.transform_director.transforms = make(map[Actor]Transform)
+	game.collision_director.colliders = make(map[Actor]Collider)
 
 	scene: Scene
 	scene_init(&scene, game)
 	game.scene = scene
 }
 
-player_director_init :: proc(player_director: ^PlayerDirector) {
-	//player_director.players = make(map[Actor]Player)
-}
-
-block_director_init :: proc(block_director: ^BlockDirector) {
-	block_director.blocks = make(map[Actor]Block)
-}
-
-jumpthrough_director_init :: proc(jumpthrough_director: ^JumpthroughDirector) {
-	jumpthrough_director.jumpthroughs_to_ignore_lists = make(map[Actor][dynamic]Actor)
-}
-
-transform_director_init :: proc(transform_director: ^TransformDirector) {
-	transform_director.transforms = make(map[Actor]Transform)
-}
-
-collision_director_init :: proc(collision_director: ^CollisionDirector) {
-	collision_director.colliders = make(map[Actor]Collider)
-}
-
 scene_init :: proc(scene: ^Scene, game: ^Game) {
-	//scene.jumpthroughs_to_ignore_lists = make(map[Actor]([dynamic]Actor))
-
 	player_create(Vector2{512 - 128, 64}, scene, game)
 
-	block_create(Vector2{512 - 128, 128}, Vector2{32, 32}, scene, game)
+	/*block_create(Vector2{512 - 128, 128}, Vector2{32, 32}, scene, game)
 	block_create(Vector2{512 - 128, 128}, Vector2{32, 32}, scene, game)
 	block_create(Vector2{512 - 96, 128}, Vector2{32, 32}, scene, game)
-	block_create(Vector2{32, 160}, Vector2{64, 32}, scene, game)
+	block_create(Vector2{32, 160}, Vector2{64, 32}, scene, game)*/
+
+	// floor and ceiling
 	for x := 0; x < 512; x += 32 {
 		block_create(Vector2{f32(x), 256}, Vector2{32, 32}, scene, game)
+		block_create(Vector2{f32(x), 0}, Vector2{32, 32}, scene, game)
 	}
+
+	// walls
 	for y := 0; y < 288; y += 32 {
 		block_create(Vector2{0, f32(y)}, Vector2{32, 32}, scene, game)
 		block_create(Vector2{512 - 32, f32(y)}, Vector2{32, 32}, scene, game)
 	}
 
-	// some jump through and falling blocks
-	jump_through_block_create(Vector2{256, 224}, Vector2{32, 32}, scene, game)
+	/*jump_through_block_create(Vector2{256, 224}, Vector2{32, 32}, scene, game)
 	jump_through_block_create(Vector2{256, 224 - 32}, Vector2{32, 32}, scene, game)
 	jump_through_block_create(Vector2{256 + 32, 224 - 32}, Vector2{32, 32}, scene, game)
 	jump_through_block_create(Vector2{256 + 64, 224 - 32}, Vector2{32, 32}, scene, game)
@@ -149,9 +135,35 @@ scene_init :: proc(scene: ^Scene, game: ^Game) {
 		falling_block_create(Vector2{f32(x), 128}, Vector2{32, 32}, scene, game)
 	}
 
-	/*block_create(scene, Vector2{512 - 128 - 32, 128 - 32}, Vector2{32, 32}, .Jump_Through, true)
-	block_create(scene, Vector2{512 - 128 - 32, 128 - 64}, Vector2{32, 32}, .Jump_Through, true)
-	block_create(scene, Vector2{512 - 128 - 32, 128 - 96}, Vector2{32, 32}, .Jump_Through, true)*/
+	block_create(
+		Vector2{512 - 128 - 32, 128 - 32},
+		Vector2{32, 32},
+		scene,
+		game,
+		.Jump_Through,
+		true,
+	)
+	block_create(
+		Vector2{512 - 128 - 32, 128 - 64},
+		Vector2{32, 32},
+		scene,
+		game,
+		.Jump_Through,
+		true,
+	)
+	block_create(
+		Vector2{512 - 128 - 32, 128 - 96},
+		Vector2{32, 32},
+		scene,
+		game,
+		.Jump_Through,
+		true,
+	)*/
+}
+
+tile_create :: proc(position: Vector2, tile_director: ^TileDirector, size: Vector2 = {32, 32}) {
+	tile := Tile{position, size}
+	append(&tile_director.tiles, tile)
 }
 
 player_create :: proc(position: Vector2, scene: ^Scene, game: ^Game) {
@@ -303,6 +315,7 @@ falling_blocks_update :: proc(game: ^Game, dt: f32) {
 
 game_restart :: proc(game: ^Game) {
 	game.scene.next_actor = 0
+	clear(&game.tile_director.tiles)
 	clear(&game.scene.actors)
 	clear(&game.block_director.blocks)
 	for _, &list in game.jumpthrough_director.jumpthroughs_to_ignore_lists {
@@ -311,10 +324,11 @@ game_restart :: proc(game: ^Game) {
 	clear(&game.jumpthrough_director.jumpthroughs_to_ignore_lists)
 	clear(&game.transform_director.transforms)
 	clear(&game.collision_director.colliders)
-	scene_init(&game.scene, game)
+	game_init(game)
 }
 
 game_end :: proc(game: ^Game) {
+	delete(game.tile_director.tiles)
 	delete(game.scene.actors)
 	delete(game.block_director.blocks)
 	for _, &list in game.jumpthrough_director.jumpthroughs_to_ignore_lists {
@@ -361,17 +375,20 @@ scene_render :: proc(scene: ^Scene, game: ^Game) {
 
 debug_render :: proc(game: ^Game) {
 	player_actor := game.player_director.actor
-	player := &game.player_director.player
-	transform_director := &game.transform_director
-	collider := &game.collision_director.colliders[player_actor]
-	collision_rectangle_render(&collider.collision_rectangle)
+	player_collider := &game.collision_director.colliders[player_actor]
+
+	// player collider
+	collision_rectangle_render(&player_collider.collision_rectangle)
+
+	// block colliders
 	for actor, &block in game.block_director.blocks {
 		collider := game.collision_director.colliders[actor]
 		collision_rectangle_render(&collider.collision_rectangle)
 	}
 
-	fmt.println("player velocity x", player.velocity.x)
-
+	// debug text
+	player := &game.player_director.player
+	transform_director := &game.transform_director
 	text := fmt.ctprint(
 		"\n",
 		"FPS ",
@@ -425,8 +442,37 @@ debug_render :: proc(game: ^Game) {
 		player.velocity.y,
 		"\n",
 	)
-
 	draw_text_outlined(text, 8, -5, 10, rl.WHITE, rl.BLACK)
+
+	origin := add(
+		transform_director.transforms[player_actor].position,
+		scale(0.5, Vector2{32, 32}),
+	)
+	mouse_position := rl.GetMousePosition()
+	direction := normalize(subtract(Vector2{mouse_position.x, mouse_position.y}, origin))
+
+	ray_cast := RayCast {
+		origin    = origin,
+		direction = direction,
+	}
+
+	hit_block_actor, hit_block_position := raycast_colliding_block(
+		&ray_cast,
+		&game.block_director,
+		&game.collision_director,
+	)
+
+	if (hit_block_actor != NO_ACTOR) {
+		rl.DrawLineV(
+			rl.Vector2{ray_cast.origin.x, ray_cast.origin.y},
+			rl.Vector2{hit_block_position.x, hit_block_position.y},
+			rl.YELLOW,
+		)
+		rl.DrawCircleV(rl.Vector2{hit_block_position.x, hit_block_position.y}, 4, rl.YELLOW)
+	}
+
+	// cursor
+	rl.DrawCircleV(rl.Vector2{mouse_position.x, mouse_position.y}, 4, rl.ORANGE)
 }
 
 draw_text_outlined :: proc(

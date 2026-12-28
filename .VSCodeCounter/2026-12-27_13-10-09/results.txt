@@ -1,0 +1,39 @@
+Date : 2026-12-27 13:10:09
+Directory : c:\Users\Sooraj\Documents\Projects\Odin\2d-platformer-engine\src
+Total : 13 files,  1442 codes, 48 comments, 244 blanks, all 1734 lines
+
+Languages
++----------+------------+------------+------------+------------+------------+
+| language | files      | code       | comment    | blank      | total      |
++----------+------------+------------+------------+------------+------------+
+| Odin     |         13 |      1,442 |         48 |        244 |      1,734 |
++----------+------------+------------+------------+------------+------------+
+
+Directories
++-------------------------------------------------------------------------------------------------+------------+------------+------------+------------+------------+
+| path                                                                                            | files      | code       | comment    | blank      | total      |
++-------------------------------------------------------------------------------------------------+------------+------------+------------+------------+------------+
+| .                                                                                               |         13 |      1,442 |         48 |        244 |      1,734 |
+| . (Files)                                                                                       |          1 |          5 |          0 |          2 |          7 |
+| engine                                                                                          |         12 |      1,437 |         48 |        242 |      1,727 |
++-------------------------------------------------------------------------------------------------+------------+------------+------------+------------+------------+
+
+Files
++-------------------------------------------------------------------------------------------------+----------+------------+------------+------------+------------+
+| filename                                                                                        | language | code       | comment    | blank      | total      |
++-------------------------------------------------------------------------------------------------+----------+------------+------------+------------+------------+
+| c:\Users\Sooraj\Documents\Projects\Odin\2d-platformer-engine\src\engine\block.odin              | Odin     |         25 |          2 |          6 |         33 |
+| c:\Users\Sooraj\Documents\Projects\Odin\2d-platformer-engine\src\engine\collider.odin           | Odin     |          4 |          0 |          1 |          5 |
+| c:\Users\Sooraj\Documents\Projects\Odin\2d-platformer-engine\src\engine\collision.odin          | Odin     |        166 |          0 |         21 |        187 |
+| c:\Users\Sooraj\Documents\Projects\Odin\2d-platformer-engine\src\engine\engine.odin             | Odin     |        361 |          9 |         82 |        452 |
+| c:\Users\Sooraj\Documents\Projects\Odin\2d-platformer-engine\src\engine\falling_block.odin      | Odin     |        192 |         23 |         31 |        246 |
+| c:\Users\Sooraj\Documents\Projects\Odin\2d-platformer-engine\src\engine\geometric_vector.odin   | Odin     |          9 |          0 |          4 |         13 |
+| c:\Users\Sooraj\Documents\Projects\Odin\2d-platformer-engine\src\engine\input.odin              | Odin     |         23 |          0 |          5 |         28 |
+| c:\Users\Sooraj\Documents\Projects\Odin\2d-platformer-engine\src\engine\jump_through_block.odin | Odin     |         16 |          0 |          3 |         19 |
+| c:\Users\Sooraj\Documents\Projects\Odin\2d-platformer-engine\src\engine\math.odin               | Odin     |         27 |          0 |         10 |         37 |
+| c:\Users\Sooraj\Documents\Projects\Odin\2d-platformer-engine\src\engine\player.odin             | Odin     |        549 |         14 |         71 |        634 |
+| c:\Users\Sooraj\Documents\Projects\Odin\2d-platformer-engine\src\engine\subpixel_movement.odin  | Odin     |         61 |          0 |          7 |         68 |
+| c:\Users\Sooraj\Documents\Projects\Odin\2d-platformer-engine\src\engine\transform.odin          | Odin     |          4 |          0 |          1 |          5 |
+| c:\Users\Sooraj\Documents\Projects\Odin\2d-platformer-engine\src\main.odin                      | Odin     |          5 |          0 |          2 |          7 |
+| Total                                                                                           |          |      1,442 |         48 |        244 |      1,734 |
++-------------------------------------------------------------------------------------------------+----------+------------+------------+------------+------------+

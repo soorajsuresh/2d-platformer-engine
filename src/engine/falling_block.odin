@@ -62,7 +62,7 @@ falling_block_collect_riders :: proc(block_actor: Actor, block: ^Block, game: ^G
 	}
 
 	// falling blocks on top of this block
-	/*actors := falling_block_colliding_solid_actors_when_offset(scene, actor, Vector2{0, -1})
+	/*actors := falling_block_colliding_blocks_when_offset(scene, actor, Vector2{0, -1})
 	if len(actors) > 0 {
 		for actor in actors {
 			append(&block.falling.riders, actor)
@@ -131,14 +131,14 @@ falling_block_attempt_move_y :: proc(
 	offset: f32,
 	game: ^Game,
 ) -> bool {
-	solid_actor := falling_block_colliding_block_when_offset(
+	other_block_actor := falling_block_colliding_block_when_offset(
 		block_actor,
 		block,
 		Vector2{0, offset},
 		game,
 	)
 
-	if solid_actor != NO_ACTOR {
+	if other_block_actor != NO_ACTOR {
 		falling_block_collide_y(block)
 		return false
 	}
@@ -152,15 +152,15 @@ falling_block_colliding_block_when_offset :: proc(
 	offset: Vector2,
 	game: ^Game,
 ) -> Actor {
-	solid_actor := collider_colliding_block_when_offset(
+	other_block_actor := collider_colliding_block_when_offset(
 		game.collision_director.colliders[block_actor],
 		offset,
 		&game.block_director,
 		&game.collision_director,
 		block_actor,
 	)
-	if solid_actor != NO_ACTOR {
-		return solid_actor
+	if other_block_actor != NO_ACTOR {
+		return other_block_actor
 	}
 
 	for other_actor, &other_block in &game.block_director.blocks {

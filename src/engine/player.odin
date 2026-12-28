@@ -1,8 +1,6 @@
 package engine
 
 import "core:fmt"
-import "core:math"
-import "core:math/rand"
 import rl "vendor:raylib"
 
 Player_Physics_State :: enum {
@@ -97,7 +95,6 @@ player_init :: proc(player: ^Player) {
 }
 
 player_update :: proc(player_actor: Actor, player: ^Player, game: ^Game, dt: f32) {
-	fmt.println("player update")
 	player_update_collisions(player_actor, player, game)
 	player_update_physics(player, dt)
 	player_update_action(player)
@@ -512,7 +509,8 @@ player_attempt_move_y :: proc(
 	offset: f32,
 	game: ^Game,
 ) -> bool {
-	solid_actor := player_colliding_block_when_offset(
+
+	block_actor := player_colliding_block_when_offset(
 		player_actor,
 		player,
 		Vector2{0, offset},
@@ -520,7 +518,7 @@ player_attempt_move_y :: proc(
 		&game.collision_director,
 	)
 
-	if solid_actor == NO_ACTOR && offset > 0 {
+	if block_actor == NO_ACTOR && offset > 0 {
 		jumpthroughs := player_colliding_jumpthroughs(
 			player_actor,
 			player,
@@ -529,19 +527,19 @@ player_attempt_move_y :: proc(
 			&game.collision_director,
 		)
 		if len(jumpthroughs) > 0 {
-			solid_actor = jumpthroughs[0]
+			block_actor = jumpthroughs[0]
 			if player.drop_buffer > 0 {
 				append(
 					&game.jumpthrough_director.jumpthroughs_to_ignore_lists[player_actor],
 					..jumpthroughs[:],
 				)
-				solid_actor = NO_ACTOR
+				block_actor = NO_ACTOR
 				player.drop_buffer = 0
 			}
 		}
 	}
 
-	if solid_actor != NO_ACTOR {
+	if block_actor != NO_ACTOR {
 		if player.velocity.y < 0 {
 			player.excess_velocity_y = player.velocity.y * CEILING_HANG_FACTOR
 		}
@@ -599,7 +597,6 @@ player_render :: proc(
 	transform_director: ^TransformDirector,
 	collision_director: ^CollisionDirector,
 ) {
-	fmt.println("rendering player")
 	transform := transform_director.transforms[player_actor]
 	collider := collision_director.colliders[player_actor]
 

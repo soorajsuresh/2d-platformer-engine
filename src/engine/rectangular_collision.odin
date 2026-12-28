@@ -1,4 +1,6 @@
 package engine
+
+import "core:math"
 import rl "vendor:raylib"
 
 CollisionRectangle :: struct {
@@ -41,7 +43,7 @@ collider_colliding_blocks_when_offset :: proc(
 		offset_collider.collision_rectangle.offset,
 		offset,
 	)
-	return collider_colliding_solids(offset_collider, block_director, collision_director, ignore)
+	return collider_colliding_blocks(offset_collider, block_director, collision_director, ignore)
 }
 
 colliders_collide :: proc(c, d: Collider) -> bool {
@@ -62,7 +64,7 @@ collider_colliding_block :: proc(
 	)
 }
 
-collider_colliding_solids :: proc(
+collider_colliding_blocks :: proc(
 	c: Collider,
 	block_director: ^BlockDirector,
 	collision_director: ^CollisionDirector,
@@ -93,15 +95,15 @@ rectangle_intersecting_blocks :: proc(
 	collision_director: ^CollisionDirector,
 	ignore: Actor = NO_ACTOR,
 ) -> [dynamic]Actor {
-	solids: [dynamic]Actor
+	blocks: [dynamic]Actor
 	for actor, &block in block_director.blocks {
 		if actor != ignore &&
 		   block.type == .Solid &&
 		   rectangles_intersect(r, collision_director.colliders[actor].collision_rectangle) {
-			append(&solids, actor)
+			append(&blocks, actor)
 		}
 	}
-	return solids
+	return blocks
 }
 
 rectangles_intersect :: proc(r, s: CollisionRectangle) -> bool {
