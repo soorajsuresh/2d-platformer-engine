@@ -11,12 +11,12 @@ raycast_colliding_block :: proc(
 	ray_cast: ^RayCast,
 	block_director: ^BlockDirector,
 	collision_director: ^CollisionDirector,
-	ignore: Actor = NO_ACTOR,
+	ignore: Actor_ID = NO_ACTOR_ID,
 ) -> (
-	Actor,
+	Actor_ID,
 	Vector2,
 ) {
-	block_actor_closest: Actor
+	block_actor_closest: Actor_ID
 	t_closest: f32
 	hit: bool = false
 	for actor, &block in block_director.blocks {
@@ -40,7 +40,7 @@ raycast_colliding_block :: proc(
 	if hit {
 		return block_actor_closest, add(ray_cast.origin, scale(t_closest, ray_cast.direction))
 	}
-	return NO_ACTOR, Vector2{}
+	return NO_ACTOR_ID, Vector2{}
 }
 
 raycast_collides_block :: proc(ray_cast: ^RayCast, rectangle: CollisionRectangle) -> (bool, f32) {

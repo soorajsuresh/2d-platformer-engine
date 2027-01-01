@@ -10,14 +10,14 @@ subpixel_compute_displacement :: proc(speed: f32, remainder: ^f32, dt: f32) -> f
 }
 
 move_through_displacement :: proc(
-	actor: Actor,
+	actor: Actor_ID,
 	$T: typeid,
 	actor_type: ^T,
 	speed: f32,
 	displacement: f32,
 	game: ^Game,
-	attempt_move: proc(actor: Actor, actor_type: ^T, offset: f32, game: ^Game) -> bool,
-	move: proc(actor: Actor, offset: f32, game: ^Game),
+	attempt_move: proc(actor: Actor_ID, actor_type: ^T, offset: f32, game: ^Game) -> bool,
+	move: proc(actor: Actor_ID, offset: f32, game: ^Game),
 	collide: proc(actor_type: ^T),
 ) {
 	displacement := displacement
@@ -41,14 +41,14 @@ move_through_displacement :: proc(
 }
 
 subpixel_move_through_displacement :: proc(
-	actor: Actor,
+	actor: Actor_ID,
 	$T: typeid,
 	actor_type: ^T,
 	speed: f32,
 	remainder: ^f32,
 	game: ^Game,
-	attempt_move: proc(actor: Actor, actor_type: ^T, offset: f32, game: ^Game) -> bool,
-	move: proc(actor: Actor, offset: f32, game: ^Game),
+	attempt_move: proc(actor: Actor_ID, actor_type: ^T, offset: f32, game: ^Game) -> bool,
+	move: proc(actor: Actor_ID, offset: f32, game: ^Game),
 	collide: proc(actor_type: ^T),
 	dt: f32,
 ) {

@@ -31,9 +31,9 @@ Player :: struct {
 	acceleration:                           Vector2,
 	resistance:                             f32,
 	deceleration:                           f32,
-	ground:                                 Actor,
-	wall_right:                             Actor,
-	wall_left:                              Actor,
+	ground:                                 Actor_ID,
+	wall_right:                             Actor_ID,
+	wall_left:                              Actor_ID,
 	physics_state:                          Player_Physics_State,
 	air_jumps:                              int,
 	air_jumps_remaining:                    int,
@@ -76,9 +76,9 @@ player_init :: proc(player: ^Player) {
 	player.velocity = Vector2{}
 	player.remainder = Vector2{}
 	player.acceleration = Vector2{}
-	player.ground = NO_ACTOR
-	player.wall_right = NO_ACTOR
-	player.wall_left = NO_ACTOR
+	player.ground = NO_ACTOR_ID
+	player.wall_right = NO_ACTOR_ID
+	player.wall_left = NO_ACTOR_ID
 	player.physics_state = .None
 	player.air_jumps = DEFAULT_AIR_JUMPS
 	player.air_jumps_remaining = player.air_jumps
@@ -94,7 +94,7 @@ player_init :: proc(player: ^Player) {
 	player.can_move_horizontally = false
 }
 
-player_update :: proc(player_actor: Actor, player: ^Player, game: ^Game, dt: f32) {
+player_update :: proc(player_actor: Actor_ID, player: ^Player, game: ^Game, dt: f32) {
 	player_update_collisions(player_actor, player, game)
 	player_update_physics(player, dt)
 	player_update_action(player)
@@ -102,7 +102,7 @@ player_update :: proc(player_actor: Actor, player: ^Player, game: ^Game, dt: f32
 	player_update_position(player_actor, player, game, dt)
 }
 
-player_update_collisions :: proc(player_actor: Actor, player: ^Player, game: ^Game) {
+player_update_collisions :: proc(player_actor: Actor_ID, player: ^Player, game: ^Game) {
 	grounds := player_colliding_ground(
 		player_actor,
 		player,
@@ -110,7 +110,7 @@ player_update_collisions :: proc(player_actor: Actor, player: ^Player, game: ^Ga
 		&game.jumpthrough_director,
 		&game.collision_director,
 	)
-	player.ground = NO_ACTOR
+	player.ground = NO_ACTOR_ID
 	if len(grounds) > 0 {
 		player.ground = grounds[0]
 	}
@@ -132,12 +132,12 @@ player_update_collisions :: proc(player_actor: Actor, player: ^Player, game: ^Ga
 }
 
 player_colliding_ground :: proc(
-	player_actor: Actor,
+	player_actor: Actor_ID,
 	player: ^Player,
 	block_director: ^BlockDirector,
 	jumpthrough_director: ^JumpthroughDirector,
 	collision_director: ^CollisionDirector,
-) -> [dynamic]Actor {
+) -> [dynamic]Actor_ID {
 	if player.velocity.y < 0 {
 		return nil
 	}
@@ -164,12 +164,12 @@ player_colliding_ground :: proc(
 }
 
 player_colliding_block_when_offset :: proc(
-	player_actor: Actor,
+	player_actor: Actor_ID,
 	player: ^Player,
 	offset: Vector2,
 	block_director: ^BlockDirector,
 	collision_director: ^CollisionDirector,
-) -> Actor {
+) -> Actor_ID {
 	return collider_colliding_block_when_offset(
 		collision_director.colliders[player_actor],
 		offset,
@@ -180,11 +180,11 @@ player_colliding_block_when_offset :: proc(
 }
 
 player_colliding_blocks_when_offset :: proc(
-	player_actor: Actor,
+	player_actor: Actor_ID,
 	offset: Vector2,
 	block_director: ^BlockDirector,
 	collision_director: ^CollisionDirector,
-) -> [dynamic]Actor {
+) -> [dynamic]Actor_ID {
 	return collider_colliding_blocks_when_offset(
 		collision_director.colliders[player_actor],
 		offset,
@@ -196,12 +196,12 @@ player_colliding_blocks_when_offset :: proc(
 
 
 player_colliding_jumpthroughs :: proc(
-	player_actor: Actor,
+	player_actor: Actor_ID,
 	player: ^Player,
 	block_director: ^BlockDirector,
 	jumpthrough_director: ^JumpthroughDirector,
 	collision_director: ^CollisionDirector,
-) -> [dynamic]Actor {
+) -> [dynamic]Actor_ID {
 	player_collider := collision_director.colliders[player_actor]
 	player_jumpthroughs_to_ignore := &jumpthrough_director.jumpthroughs_to_ignore_lists[player_actor]
 	return collider_colliding_jumpthroughs(
@@ -215,7 +215,7 @@ player_colliding_jumpthroughs :: proc(
 
 // TODO: move velocity out of here?
 player_update_physics :: proc(player: ^Player, dt: f32) {
-	if player.ground != NO_ACTOR && player.velocity.y >= 0 {
+	if player.ground != NO_ACTOR_ID && player.velocity.y >= 0 {
 		if player.physics_state != .On_Ground {
 			player.physics_state = .On_Ground
 			player_reset_ground_physics(player)
@@ -304,8 +304,9 @@ player_update_action :: proc(player: ^Player) {
 			player.action = .Idle
 		}
 
-		if (player.horizontal_movement_direction_intended > 0 && player.wall_right != NO_ACTOR) ||
-		   (player.horizontal_movement_direction_intended < 0 && player.wall_left != NO_ACTOR) {
+		if (player.horizontal_movement_direction_intended > 0 &&
+			   player.wall_right != NO_ACTOR_ID) ||
+		   (player.horizontal_movement_direction_intended < 0 && player.wall_left != NO_ACTOR_ID) {
 			player.action = .Pushing
 		}
 
@@ -328,8 +329,9 @@ player_update_action :: proc(player: ^Player) {
 		}
 
 		// wall sliding
-		if (player.horizontal_movement_direction_intended > 0 && player.wall_right != NO_ACTOR) ||
-		   (player.horizontal_movement_direction_intended < 0 && player.wall_left != NO_ACTOR) {
+		if (player.horizontal_movement_direction_intended > 0 &&
+			   player.wall_right != NO_ACTOR_ID) ||
+		   (player.horizontal_movement_direction_intended < 0 && player.wall_left != NO_ACTOR_ID) {
 			if player.velocity.y >= 0 {
 				if player.action != .WallSliding && player.action != .WallSlidingLookingAway {
 					player.wall_hold = WALL_HOLD
@@ -455,7 +457,7 @@ player_update_vertical_velocity :: proc(player: ^Player, dt: f32) {
 	}
 }
 
-player_update_position :: proc(player_actor: Actor, player: ^Player, game: ^Game, dt: f32) {
+player_update_position :: proc(player_actor: Actor_ID, player: ^Player, game: ^Game, dt: f32) {
 	subpixel_move_through_displacement(
 		player_actor,
 		Player,
@@ -483,7 +485,7 @@ player_update_position :: proc(player_actor: Actor, player: ^Player, game: ^Game
 }
 
 player_attempt_move_x :: proc(
-	player_actor: Actor,
+	player_actor: Actor_ID,
 	player: ^Player,
 	offset: f32,
 	game: ^Game,
@@ -495,7 +497,7 @@ player_attempt_move_x :: proc(
 		   &game.block_director,
 		   &game.collision_director,
 	   ) !=
-	   NO_ACTOR {
+	   NO_ACTOR_ID {
 		player_collide_x(player)
 		return false
 	}
@@ -504,7 +506,7 @@ player_attempt_move_x :: proc(
 }
 
 player_attempt_move_y :: proc(
-	player_actor: Actor,
+	player_actor: Actor_ID,
 	player: ^Player,
 	offset: f32,
 	game: ^Game,
@@ -518,7 +520,7 @@ player_attempt_move_y :: proc(
 		&game.collision_director,
 	)
 
-	if block_actor == NO_ACTOR && offset > 0 {
+	if block_actor == NO_ACTOR_ID && offset > 0 {
 		jumpthroughs := player_colliding_jumpthroughs(
 			player_actor,
 			player,
@@ -533,13 +535,13 @@ player_attempt_move_y :: proc(
 					&game.jumpthrough_director.jumpthroughs_to_ignore_lists[player_actor],
 					..jumpthroughs[:],
 				)
-				block_actor = NO_ACTOR
+				block_actor = NO_ACTOR_ID
 				player.drop_buffer = 0
 			}
 		}
 	}
 
-	if block_actor != NO_ACTOR {
+	if block_actor != NO_ACTOR_ID {
 		if player.velocity.y < 0 {
 			player.excess_velocity_y = player.velocity.y * CEILING_HANG_FACTOR
 		}
@@ -560,7 +562,7 @@ player_collide_y :: proc(player: ^Player) {
 	player.remainder.y = 0
 }
 
-player_move_x :: proc(player_actor: Actor, offset: f32, game: ^Game) {
+player_move_x :: proc(player_actor: Actor_ID, offset: f32, game: ^Game) {
 	player_move(
 		player_actor,
 		Vector2{offset, 0},
@@ -569,7 +571,7 @@ player_move_x :: proc(player_actor: Actor, offset: f32, game: ^Game) {
 	)
 }
 
-player_move_y :: proc(player_actor: Actor, offset: f32, game: ^Game) {
+player_move_y :: proc(player_actor: Actor_ID, offset: f32, game: ^Game) {
 	player_move(
 		player_actor,
 		Vector2{0, offset},
@@ -579,7 +581,7 @@ player_move_y :: proc(player_actor: Actor, offset: f32, game: ^Game) {
 }
 
 player_move :: proc(
-	player_actor: Actor,
+	player_actor: Actor_ID,
 	offset: Vector2,
 	transform_director: ^TransformDirector,
 	collision_director: ^CollisionDirector,
@@ -592,7 +594,7 @@ player_move :: proc(
 }
 
 player_render :: proc(
-	player_actor: Actor,
+	player_actor: Actor_ID,
 	player: ^Player,
 	transform_director: ^TransformDirector,
 	collision_director: ^CollisionDirector,

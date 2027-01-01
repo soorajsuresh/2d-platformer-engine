@@ -8,7 +8,7 @@ Falling :: struct {
 	remainder:    Vector2,
 	acceleration: Vector2,
 	state:        Falling_Block_State,
-	riders:       [dynamic]Actor,
+	riders:       [dynamic]Actor_ID,
 }
 
 Falling_Block_State :: enum {
@@ -17,7 +17,7 @@ Falling_Block_State :: enum {
 	Landed,
 }
 
-falling_block_update :: proc(block_actor: Actor, block: ^Block, game: ^Game, dt: f32) {
+falling_block_update :: proc(block_actor: Actor_ID, block: ^Block, game: ^Game, dt: f32) {
 	player_grounds := player_colliding_ground(
 		game.player_director.actor,
 		&game.player_director.player,
@@ -39,7 +39,7 @@ falling_block_update :: proc(block_actor: Actor, block: ^Block, game: ^Game, dt:
 	}
 }
 
-falling_block_collect_riders :: proc(block_actor: Actor, block: ^Block, game: ^Game) {
+falling_block_collect_riders :: proc(block_actor: Actor_ID, block: ^Block, game: ^Game) {
 	block_collider := &game.collision_director.colliders[block_actor]
 	player_actor := game.player_director.actor
 	player_collider := game.collision_director.colliders[player_actor]
@@ -74,7 +74,7 @@ falling_block_update_velocity :: proc(block: ^Block, dt: f32) {
 	block.falling.velocity = add(block.falling.velocity, scale(dt, block.falling.acceleration))
 }
 
-falling_block_update_position :: proc(block_actor: Actor, block: ^Block, game: ^Game, dt: f32) {
+falling_block_update_position :: proc(block_actor: Actor_ID, block: ^Block, game: ^Game, dt: f32) {
 	displacement := subpixel_compute_displacement(
 		block.falling.velocity.y,
 		&block.falling.remainder.y,
@@ -126,7 +126,7 @@ falling_block_update_position :: proc(block_actor: Actor, block: ^Block, game: ^
 }
 
 falling_block_attempt_move_y :: proc(
-	block_actor: Actor,
+	block_actor: Actor_ID,
 	block: ^Block,
 	offset: f32,
 	game: ^Game,
@@ -138,7 +138,7 @@ falling_block_attempt_move_y :: proc(
 		game,
 	)
 
-	if other_block_actor != NO_ACTOR {
+	if other_block_actor != NO_ACTOR_ID {
 		falling_block_collide_y(block)
 		return false
 	}
@@ -147,11 +147,11 @@ falling_block_attempt_move_y :: proc(
 }
 
 falling_block_colliding_block_when_offset :: proc(
-	block_actor: Actor,
+	block_actor: Actor_ID,
 	block: ^Block,
 	offset: Vector2,
 	game: ^Game,
-) -> Actor {
+) -> Actor_ID {
 	other_block_actor := collider_colliding_block_when_offset(
 		game.collision_director.colliders[block_actor],
 		offset,
@@ -159,7 +159,7 @@ falling_block_colliding_block_when_offset :: proc(
 		&game.collision_director,
 		block_actor,
 	)
-	if other_block_actor != NO_ACTOR {
+	if other_block_actor != NO_ACTOR_ID {
 		return other_block_actor
 	}
 
@@ -180,14 +180,14 @@ falling_block_colliding_block_when_offset :: proc(
 
 		return other_actor
 	}
-	return NO_ACTOR
+	return NO_ACTOR_ID
 }
 
 falling_block_colliding_blocks_when_offset :: proc(
-	block_actor: Actor,
+	block_actor: Actor_ID,
 	offset: Vector2,
 	game: ^Game,
-) -> [dynamic]Actor {
+) -> [dynamic]Actor_ID {
 	actors := collider_colliding_blocks_when_offset(
 		game.collision_director.colliders[block_actor],
 		offset,
@@ -222,7 +222,7 @@ falling_block_collide_y :: proc(block: ^Block) {
 	block.falling.remainder.y = 0
 }
 
-falling_block_move_y :: proc(block_actor: Actor, offset: f32, game: ^Game) {
+falling_block_move_y :: proc(block_actor: Actor_ID, offset: f32, game: ^Game) {
 	transform := &game.transform_director.transforms[block_actor]
 	collider := &game.collision_director.colliders[block_actor]
 	transform.position = add(transform.position, Vector2{0, offset})
@@ -230,7 +230,7 @@ falling_block_move_y :: proc(block_actor: Actor, offset: f32, game: ^Game) {
 }
 
 falling_block_render :: proc(
-	actor: Actor,
+	actor: Actor_ID,
 	transform_director: ^TransformDirector,
 	collision_director: ^CollisionDirector,
 ) {

@@ -3,7 +3,7 @@ package engine
 import rl "vendor:raylib"
 
 jump_through_block_render :: proc(
-	actor: Actor,
+	actor: Actor_ID,
 	transform_director: ^TransformDirector,
 	collision_director: ^CollisionDirector,
 ) {
